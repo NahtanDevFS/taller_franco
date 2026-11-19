@@ -1,0 +1,12 @@
+# Supabase
+.branches
+.temp
+
+# dotenvx
+.env.keys
+.env.local
+.env.*.local
+
+# dumps de produccion (datos reales, no versionar)
+dumps/
+seed.sql
