@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json(data);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/dashboard/chart");
   }
 }
 

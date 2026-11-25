@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -14,8 +15,13 @@ export async function POST(request: Request) {
     const body = await request.json();
     const { vehiculo_id, kilometraje, notas_generales } = body;
 
-    if (!vehiculo_id || !kilometraje) {
+    //B18: kilometraje 0 es válido (odómetro no registrado / vehículo nuevo)
+    const km = Number(kilometraje);
+    if (!vehiculo_id || kilometraje === undefined || kilometraje === null || kilometraje === "") {
       return NextResponse.json({ error: "Faltan datos" }, { status: 400 });
+    }
+    if (!Number.isFinite(km) || km < 0) {
+      return NextResponse.json({ error: "Kilometraje inválido" }, { status: 400 });
     }
 
     const sql = `
@@ -26,12 +32,12 @@ export async function POST(request: Request) {
 
     const res = await pool.query(sql, [
       vehiculo_id,
-      kilometraje,
+      km,
       notas_generales || null,
     ]);
 
     return NextResponse.json({ id: res.rows[0].id });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/ordenes");
   }
 }

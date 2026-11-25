@@ -1,38 +1,36 @@
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db";
+import { respuestaError } from "@/lib/api/errores";
+import { usuarioActual } from "@/lib/api/sesion";
+import { validarItemsNota } from "@/lib/notas";
 
 export async function GET() {
+  const { noAutorizado } = await usuarioActual();
+  if (noAutorizado) return noAutorizado;
+
   try {
     const result = await query("SELECT * FROM notas ORDER BY created_at DESC");
     return NextResponse.json(result.rows);
   } catch (error) {
-    return NextResponse.json(
-      { error: "Error al obtener notas" },
-      { status: 500 },
-    );
+    return respuestaError(error, "/api/notas");
   }
 }
 
 export async function POST(request: Request) {
+  const { noAutorizado } = await usuarioActual();
+  if (noAutorizado) return noAutorizado;
+
   try {
     const { items } = await request.json();
+    const limpios = validarItemsNota(items);
 
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return NextResponse.json(
-        { error: "La nota debe tener ítems" },
-        { status: 400 },
-      );
-    }
-
-    //esto insertal el array tal cual y postgres lo convierte a JSONB automáticamente con node-postgres
     const result = await query(
       "INSERT INTO notas (items) VALUES ($1) RETURNING *",
-      [JSON.stringify(items)],
+      [JSON.stringify(limpios)]
     );
 
     return NextResponse.json(result.rows[0]);
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: "Error al crear nota" }, { status: 500 });
+    return respuestaError(error, "/api/notas");
   }
 }

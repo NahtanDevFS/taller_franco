@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
+import { sumarMeses } from "@/lib/utils";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -61,8 +63,7 @@ export async function GET(request: Request) {
     const res = await pool.query(sql, params);
     return NextResponse.json(res.rows);
   } catch (error: any) {
-    console.error("Error fetching seriales:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/seriales");
   }
 }
 
@@ -101,7 +102,7 @@ export async function PATCH(request: Request) {
       }
 
       if (action === "activate_warranty") {
-        if (!fecha_inicio) throw new Error("Fecha de inicio requerida");
+        if (!fecha_inicio) throw new ErrorNegocio("Fecha de inicio requerida");
 
         const prodRes = await client.query(
           `SELECT p.atributos 
@@ -111,7 +112,7 @@ export async function PATCH(request: Request) {
           [id]
         );
 
-        if (prodRes.rows.length === 0) throw new Error("Serial no encontrado");
+        if (prodRes.rows.length === 0) throw new ErrorNegocio("Serial no encontrado", 404);
 
         const atributos = prodRes.rows[0].atributos || {};
         const mesesGarantia = parseInt(atributos.garantia_meses || "0");
@@ -123,10 +124,15 @@ export async function PATCH(request: Request) {
           );
         }
 
-        const startDate = new Date(fecha_inicio + "T12:00:00Z");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha_inicio))
+          throw new ErrorNegocio("Fecha de inicio inválida (formato AAAA-MM-DD)");
 
-        const endDate = new Date(startDate);
-        endDate.setMonth(endDate.getMonth() + mesesGarantia);
+        const startDate = new Date(fecha_inicio + "T12:00:00Z");
+        if (isNaN(startDate.getTime()))
+          throw new ErrorNegocio("Fecha de inicio inválida");
+
+        //B15: sin desbordar a fin de mes (31-ene + 1 mes = 28/29-feb)
+        const endDate = sumarMeses(startDate, mesesGarantia);
 
         await client.query(
           `UPDATE existencias_serializadas 
@@ -148,7 +154,6 @@ export async function PATCH(request: Request) {
       client.release();
     }
   } catch (error: any) {
-    console.error("Error updating serial:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/seriales");
   }
 }

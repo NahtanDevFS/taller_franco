@@ -30,7 +30,7 @@ Dependencias instaladas pero sin uso aparente: `postgres` (se usa `pg`).
 - `DATABASE_URL` — cadena de conexión Postgres (pooler de Supabase en *transaction mode*, SSL con `rejectUnauthorized: false`).
 
 ### Scripts
-`npm run dev` · `npm run build` · `npm run start` · `npm run lint`. No hay tests.
+`npm run dev` · `npm run build` · `npm run start` · `npm run lint` · `npm test` (Vitest, integración contra la BD local `taller_test`; ver [REVISION.md](REVISION.md)).
 
 ### Entorno de desarrollo (Supabase local en Docker)
 - `npx supabase start` / `npx supabase stop` levantan/detienen el stack local (requiere Docker Desktop). Studio: http://127.0.0.1:54323 · API/Auth: http://127.0.0.1:54321 · Postgres: `127.0.0.1:54322` (postgres/postgres) · Mailpit: http://127.0.0.1:54324.
@@ -52,7 +52,12 @@ src/
 │   ├── db.ts                   # Pool de pg + helper query()
 │   ├── supabase/{client,server,middleware}.ts  # clientes SSR de Supabase (solo auth)
 │   ├── supabaseClient.ts       # cliente legacy (supabase-js), casi sin uso
-│   └── utils.ts                # calcularPrecioVenta, formatoQuetzal, formatUnit
+│   ├── api/errores.ts          # ErrorNegocio + respuestaError (todas las rutas responden errores con esto)
+│   ├── api/sesion.ts           # usuarioActual() -> user o respuesta 401
+│   ├── ventas/inventario.ts    # aplicarItemVenta, restaurarStock, calcularTotales (única lógica de ventas)
+│   ├── ventas/carrito.ts       # lógica pura del carrito del POS
+│   ├── notas.ts                # validarItemsNota
+│   └── utils.ts                # calcularPrecioVenta, sumarMeses, esCategoriaBaterias, formatoQuetzal, formatUnit
 ├── types/{database,taller}.ts  # interfaces TS de las entidades
 ├── components/
 │   ├── layout/Sidebar.tsx      # menú lateral (colapsable, responsive)

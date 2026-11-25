@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -38,6 +39,6 @@ export async function POST(
     ]);
     return NextResponse.json(res.rows[0]);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/ordenes/[id]/detalles");
   }
 }

@@ -13,6 +13,37 @@ export const calcularPrecioVenta = (costo: number): number => {
   return Math.ceil(conPorcentaje / 10) * 10; //sin envío
 };
 
+/**
+ * suma meses a una fecha (en UTC) sin desbordar: si el día no existe en el mes
+ * destino se usa el último día de ese mes (31-ene + 1 mes = 28-feb, o 29 en bisiesto)
+ */
+export const sumarMeses = (fecha: Date, meses: number): Date => {
+  const resultado = new Date(fecha);
+  const dia = resultado.getUTCDate();
+  resultado.setUTCDate(1);
+  resultado.setUTCMonth(resultado.getUTCMonth() + meses);
+  const ultimoDiaMes = new Date(
+    Date.UTC(resultado.getUTCFullYear(), resultado.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+  resultado.setUTCDate(Math.min(dia, ultimoDiaMes));
+  return resultado;
+};
+
+/**
+ * B16: la categoría de baterías se reconoce por nombre (no por id fijo).
+ * coincide con "Batería"/"Baterías" sin importar mayúsculas ni tildes,
+ * pero no con otras como "Terminal de batería".
+ */
+export const esCategoriaBaterias = (nombre: string | null | undefined): boolean => {
+  if (!nombre) return false;
+  const normalizado = nombre
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim();
+  return normalizado === "bateria" || normalizado === "baterias";
+};
+
 //formateador de moneda para Guatemala
 export const formatoQuetzal = new Intl.NumberFormat("es-GT", {
   style: "currency",

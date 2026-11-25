@@ -138,7 +138,10 @@ export default function EditarVehiculoPage({
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error("Error al actualizar");
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Error al actualizar");
+      }
       toast.success("Guardado correctamente");
       router.push(`/taller/vehiculos/${id}`);
     } catch (e: any) {

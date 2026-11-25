@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -64,7 +65,7 @@ export async function GET(request: Request) {
           CASE 
             WHEN requiere_serial = true THEN (
               SELECT COUNT(*) FROM existencias_serializadas es 
-              WHERE es.producto_id = p.id AND es.estado = 'disponible'
+              WHERE es.producto_id = p.id AND es.estado = 'disponible' AND es.activo = true
             )
             ELSE stock 
           END
@@ -98,7 +99,7 @@ export async function GET(request: Request) {
           CASE 
             WHEN p.requiere_serial = true THEN (
               SELECT COUNT(*)::int FROM existencias_serializadas es 
-              WHERE es.producto_id = p.id AND es.estado = 'disponible'
+              WHERE es.producto_id = p.id AND es.estado = 'disponible' AND es.activo = true
             )
             ELSE p.stock 
           END as stock_actual
@@ -211,7 +212,6 @@ export async function GET(request: Request) {
       productosSinMovimiento: huesoRes.rows,
     });
   } catch (error: any) {
-    console.error("Error dashboard:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/dashboard/summary");
   }
 }

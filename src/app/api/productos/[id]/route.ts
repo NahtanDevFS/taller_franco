@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -41,7 +42,7 @@ export async function GET(request: Request, { params }: { params: Params }) {
 
     return NextResponse.json(res.rows[0]);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/productos/[id]");
   }
 }
 
@@ -150,14 +151,14 @@ export async function PUT(request: Request, { params }: { params: Params }) {
     ]);
 
     if (res.rowCount === 0) {
-      throw new Error("Producto no encontrado");
+      throw new ErrorNegocio("Producto no encontrado", 404);
     }
 
     await client.query("COMMIT");
     return NextResponse.json(res.rows[0]);
   } catch (error: any) {
     await client.query("ROLLBACK");
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/productos/[id]");
   } finally {
     client.release();
   }
@@ -189,6 +190,6 @@ export async function DELETE(request: Request, { params }: { params: Params }) {
         { status: 409 } //este status corresponde a un conflicto
       );
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/productos/[id]");
   }
 }

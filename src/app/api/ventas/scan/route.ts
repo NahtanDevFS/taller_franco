@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -34,6 +35,7 @@ export async function GET(request: Request) {
       JOIN productos p ON es.producto_id = p.id
       WHERE es.serial = $1 
       AND es.estado = 'disponible'
+      AND es.activo = true
     `;
     const serialRes = await pool.query(serialQuery, [cleanCode]);
 
@@ -54,7 +56,7 @@ export async function GET(request: Request) {
     }
 
     const productQuery = `
-      SELECT id, nombre, precio, codigo_barras, requiere_serial, stock, es_liquido, permite_fraccion
+      SELECT id, nombre, precio, codigo_barras, requiere_serial, stock, permite_fraccion
       FROM productos 
       WHERE codigo_barras = $1
     `;
@@ -81,7 +83,7 @@ export async function GET(request: Request) {
             nombre: product.nombre,
             precio: parseFloat(product.precio),
             requiere_serial: false,
-            es_liquido: product.permite_fraccion || product.es_liquido,
+            es_liquido: product.permite_fraccion,
           },
         });
       }
@@ -92,7 +94,6 @@ export async function GET(request: Request) {
       { status: 404 }
     );
   } catch (error: any) {
-    console.error("Error en scan:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/ventas/scan");
   }
 }

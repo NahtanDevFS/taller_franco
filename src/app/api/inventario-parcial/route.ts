@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,7 +32,7 @@ export async function GET() {
     const res = await pool.query(sql);
     return NextResponse.json(res.rows);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/inventario-parcial");
   }
 }
 
@@ -59,13 +60,13 @@ export async function PATCH(request: Request) {
       [id]
     );
 
-    if (res.rowCount === 0) throw new Error("Registro no encontrado");
+    if (res.rowCount === 0) throw new ErrorNegocio("Registro no encontrado", 404);
 
     await client.query("COMMIT");
     return NextResponse.json({ message: "Item dado de baja correctamente" });
   } catch (error: any) {
     await client.query("ROLLBACK");
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/inventario-parcial");
   } finally {
     client.release();
   }

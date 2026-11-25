@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,10 +43,10 @@ export async function POST(request: Request) {
     );
 
     if (prodCheck.rows.length === 0) {
-      throw new Error("El producto seleccionado no existe");
+      throw new ErrorNegocio("El producto seleccionado no existe", 404);
     }
     if (!prodCheck.rows[0].requiere_serial) {
-      throw new Error(
+      throw new ErrorNegocio(
         "Este producto no está configurado para manejar seriales"
       );
     }
@@ -85,11 +86,7 @@ export async function POST(request: Request) {
     });
   } catch (error: any) {
     await client.query("ROLLBACK");
-    console.error("Error en batch upload:", error);
-    return NextResponse.json(
-      { error: error.message || "Error al procesar seriales" },
-      { status: 500 }
-    );
+    return respuestaError(error, "/api/seriales/batch");
   } finally {
     client.release();
   }

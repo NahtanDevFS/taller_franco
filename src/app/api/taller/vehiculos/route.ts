@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -39,8 +40,7 @@ export async function GET(request: Request) {
 
     return NextResponse.json({ data: res.rows });
   } catch (error: any) {
-    console.error("Error buscando vehículos:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/vehiculos");
   }
 }
 
@@ -57,11 +57,20 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
 
+    const placa = String(body.placa || "").trim().toUpperCase();
+    if (!placa) throw new ErrorNegocio("La placa es obligatoria");
+
     await client.query("BEGIN");
 
     let clienteId = body.cliente_id;
 
     if (!clienteId && body.nuevo_cliente_nombre) {
+      const telefono = body.nuevo_cliente_telefono?.trim() || null;
+      if (telefono) {
+        const dup = await client.query("SELECT id FROM clientes WHERE telefono = $1", [telefono]);
+        if (dup.rows.length > 0)
+          throw new ErrorNegocio(`El teléfono ${telefono} ya pertenece a otro cliente.`, 409);
+      }
       const insertClienteSql = `
         INSERT INTO clientes (nombre, telefono, nit_rfc)
         VALUES ($1, $2, $3)
@@ -69,38 +78,54 @@ export async function POST(request: Request) {
       `;
       const resC = await client.query(insertClienteSql, [
         body.nuevo_cliente_nombre,
-        body.nuevo_cliente_telefono || null,
+        telefono,
         body.nuevo_cliente_nit || null,
       ]);
       clienteId = resC.rows[0].id;
     }
 
-    const insertVehiculoSql = `
-      INSERT INTO vehiculos (cliente_id, placa, marca, modelo, color, vin, anio, notas)
-      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-      RETURNING *
-    `;
-
-    const resV = await client.query(insertVehiculoSql, [
+    const valores = [
       clienteId,
-      body.placa.toUpperCase(),
-      body.marca,
-      body.modelo,
-      body.color,
-      body.vin,
+      placa,
+      body.marca || null,
+      body.modelo || null,
+      body.color || null,
+      body.vin || null,
       body.anio ? parseInt(body.anio) : null,
-      body.notas,
-    ]);
+      body.notas || null,
+    ];
+
+    //B18: si la placa pertenece a un vehículo dado de baja, se reactiva con los datos nuevos
+    const existente = await client.query(
+      "SELECT id, activo FROM vehiculos WHERE placa = $1 FOR UPDATE",
+      [placa]
+    );
+    let resV;
+    if (existente.rows.length > 0) {
+      if (existente.rows[0].activo)
+        throw new ErrorNegocio(`Ya existe un vehículo con la placa ${placa}`, 409);
+      resV = await client.query(
+        `UPDATE vehiculos
+         SET cliente_id = $1, placa = $2, marca = $3, modelo = $4, color = $5,
+             vin = $6, anio = $7, notas = $8, activo = true, updated_at = NOW()
+         WHERE id = $9
+         RETURNING *`,
+        [...valores, existente.rows[0].id]
+      );
+    } else {
+      resV = await client.query(
+        `INSERT INTO vehiculos (cliente_id, placa, marca, modelo, color, vin, anio, notas)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         RETURNING *`,
+        valores
+      );
+    }
 
     await client.query("COMMIT");
     return NextResponse.json(resV.rows[0]);
   } catch (error: any) {
     await client.query("ROLLBACK");
-    console.error("Error creando vehículo:", error);
-    return NextResponse.json(
-      { error: error.message || "Error al crear ingreso" },
-      { status: 500 }
-    );
+    return respuestaError(error, "/api/taller/vehiculos");
   } finally {
     client.release();
   }

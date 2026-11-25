@@ -63,13 +63,16 @@ export default function ProductosPage() {
 
     toast.promise(
       fetch(`/api/productos/${id}`, { method: "DELETE" }).then(async (res) => {
-        if (!res.ok) throw new Error("Error al eliminar");
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.error || "Error al eliminar");
+        }
         fetchProductos();
       }),
       {
         loading: "Eliminando...",
         success: "Producto eliminado",
-        error: "Error al eliminar",
+        error: (err) => err.message,
       },
     );
   };

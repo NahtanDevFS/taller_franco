@@ -18,6 +18,7 @@ import {
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import BarcodeScanner from "@/components/ventas/BarcodeScanner";
+import { lineasSinCantidad, stockMaximoEdicion } from "@/lib/ventas/carrito";
 
 interface CartItem {
   id: number;
@@ -119,42 +120,30 @@ function POSContent() {
       if (!res.ok) throw new Error("No se pudo cargar la venta");
 
       const data = await res.json();
+      if (data.estado === "anulada") {
+        toast.error("No se puede editar una venta anulada");
+        router.push("/ventas");
+        return;
+      }
       setClientName(data.cliente || "");
       setIsPending(data.estado === "pendiente");
       setDiscount(data.descuento || 0);
 
-      const itemsFormateados = data.detalles.map((d: any) => {
-        const prod = d.producto || {};
-        const attrs = prod.atributos || {};
-        const requiereSerial = prod.requiere_serial || false;
-        const permiteFraccion = prod.permite_fraccion || false;
-        const capacidad = parseFloat(attrs.capacidad || prod.capacidad || 1);
-        const stockEnDb = parseFloat(prod.stock || 0);
-
-        let stockMaxDisponible;
-        if (permiteFraccion) {
-          const stockBodegaLitros =
-            prod.origen === "parcial" ? stockEnDb : stockEnDb * capacidad;
-          stockMaxDisponible = stockBodegaLitros + parseFloat(d.cantidad);
-        } else {
-          stockMaxDisponible = stockEnDb + parseFloat(d.cantidad);
-        }
-
-        return {
-          id: d.producto_id,
-          nombre: d.datos_extra?.descripcion_personalizada
-            ? d.datos_extra.descripcion_personalizada.toUpperCase()
-            : prod.nombre || d.producto_nombre,
-          codigo_barras: d.codigo_barras,
-          precio: parseFloat(d.precio_unitario),
-          cantidad: parseFloat(d.cantidad),
-          subtotal: parseFloat(d.subtotal),
-          es_bateria: false,
-          requiere_serial: requiereSerial || !!d.datos_extra?.numero_serie,
-          stock_max: stockMaxDisponible,
-          datos_extra: d.datos_extra,
-        };
-      });
+      //B05: la API devuelve los datos del producto en campos planos
+      const itemsFormateados = data.detalles.map((d: any) => ({
+        id: Number(d.producto_id),
+        nombre: d.datos_extra?.descripcion_personalizada
+          ? d.datos_extra.descripcion_personalizada.toUpperCase()
+          : d.producto_nombre,
+        codigo_barras: d.codigo_barras,
+        precio: parseFloat(d.precio_unitario),
+        cantidad: parseFloat(d.cantidad),
+        subtotal: parseFloat(d.subtotal),
+        es_bateria: false,
+        requiere_serial: !!d.requiere_serial || !!d.datos_extra?.numero_serie,
+        stock_max: stockMaximoEdicion(d),
+        datos_extra: d.datos_extra,
+      }));
 
       setCart(itemsFormateados);
     } catch (error) {
@@ -441,7 +430,9 @@ function POSContent() {
     }
     const extra = {
       numero_serie: serialInput.trim(),
-      garantia_meses: pendingSerialProduct.garantia_meses || 0,
+      //B12: los meses de garantía están en atributos del producto
+      garantia_meses:
+        parseInt(pendingSerialProduct.atributos?.garantia_meses) || 0,
     };
     addToCartFinal(pendingSerialProduct, extra, 1);
     toast.success(`Producto con serie ${serialInput} agregado`);
@@ -481,12 +472,14 @@ function POSContent() {
   };
 
   const handleManualQuantity = (index: number, valueStr: string) => {
+    //B11: campo vacío mientras se escribe -> cantidad 0 sin mutar el estado;
+    //handlePay no deja cobrar mientras haya líneas en 0
     if (valueStr === "") {
-      setCart((prev) => {
-        const newCart = [...prev];
-        newCart[index].cantidad = 0;
-        return newCart;
-      });
+      setCart((prev) =>
+        prev.map((item, i) =>
+          i === index ? { ...item, cantidad: 0, subtotal: 0 } : item
+        )
+      );
       return;
     }
     const value = parseFloat(valueStr);
@@ -571,6 +564,11 @@ function POSContent() {
 
   const handlePay = async () => {
     if (cart.length === 0) return;
+    const sinCantidad = lineasSinCantidad(cart);
+    if (sinCantidad.length > 0) {
+      toast.error(`Falta la cantidad de: ${sinCantidad.map((i) => i.nombre).join(", ")}`);
+      return;
+    }
     if (discountValue > subtotal) {
       toast.error("El descuento no puede ser mayor al total");
       return;

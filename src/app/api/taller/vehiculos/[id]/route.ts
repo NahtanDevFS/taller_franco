@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -60,8 +61,7 @@ export async function GET(
       historial: resHistorial.rows,
     });
   } catch (error: any) {
-    console.error("Error fetching vehiculo:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/vehiculos/[id]");
   }
 }
 
@@ -94,7 +94,7 @@ export async function PATCH(
       );
 
       if (checkTel.rows.length > 0) {
-        throw new Error(`El teléfono ${nuevoTel} ya pertenece a otro cliente.`);
+        throw new ErrorNegocio(`El teléfono ${nuevoTel} ya pertenece a otro cliente.`, 409);
       }
 
       await client.query("UPDATE clientes SET telefono = $1 WHERE id = $2", [
@@ -110,8 +110,9 @@ export async function PATCH(
           [body.nuevo_cliente_telefono.trim()]
         );
         if (checkTelNuevo.rows.length > 0) {
-          throw new Error(
-            `El teléfono ${body.nuevo_cliente_telefono} ya existe en la base de datos.`
+          throw new ErrorNegocio(
+            `El teléfono ${body.nuevo_cliente_telefono} ya existe en la base de datos.`,
+            409
           );
         }
       }
@@ -133,33 +134,26 @@ export async function PATCH(
     const values = [];
     let counter = 1;
 
-    if (body.placa) {
+    //B18: un campo presente en el body se actualiza aunque venga vacío
+    //(así se puede borrar color, notas, etc.); la placa nunca puede quedar vacía
+    if (body.placa !== undefined) {
+      const placa = String(body.placa || "").trim().toUpperCase();
+      if (!placa) throw new ErrorNegocio("La placa es obligatoria");
       updates.push(`placa = $${counter++}`);
-      values.push(body.placa.toUpperCase());
+      values.push(placa);
     }
-    if (body.marca) {
-      updates.push(`marca = $${counter++}`);
-      values.push(body.marca);
+    for (const campo of ["marca", "modelo", "color", "vin", "notas"] as const) {
+      if (body[campo] !== undefined) {
+        updates.push(`${campo} = $${counter++}`);
+        values.push(String(body[campo] ?? "").trim() || null);
+      }
     }
-    if (body.modelo) {
-      updates.push(`modelo = $${counter++}`);
-      values.push(body.modelo);
-    }
-    if (body.color) {
-      updates.push(`color = $${counter++}`);
-      values.push(body.color);
-    }
-    if (body.anio) {
+    if (body.anio !== undefined) {
+      const anio = body.anio === "" || body.anio === null ? null : parseInt(body.anio);
+      if (anio !== null && (isNaN(anio) || anio < 1900 || anio > 2100))
+        throw new ErrorNegocio("Año inválido");
       updates.push(`anio = $${counter++}`);
-      values.push(body.anio ? parseInt(body.anio) : null);
-    }
-    if (body.vin) {
-      updates.push(`vin = $${counter++}`);
-      values.push(body.vin);
-    }
-    if (body.notas) {
-      updates.push(`notas = $${counter++}`);
-      values.push(body.notas);
+      values.push(anio);
     }
 
     if (finalClienteId) {
@@ -189,7 +183,7 @@ export async function PATCH(
     }
   } catch (error: any) {
     await client.query("ROLLBACK");
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/vehiculos/[id]");
   } finally {
     client.release();
   }
@@ -211,6 +205,6 @@ export async function DELETE(
     await pool.query(sql, [id]);
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/vehiculos/[id]");
   }
 }

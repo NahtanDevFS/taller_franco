@@ -44,7 +44,7 @@ export async function GET(request: Request) {
       const producto = resultSerial.rows[0];
 
       const stockRes = await pool.query(
-        "SELECT COUNT(*)::int as total FROM existencias_serializadas WHERE producto_id = $1 AND estado = 'disponible'",
+        "SELECT COUNT(*)::int as total FROM existencias_serializadas WHERE producto_id = $1 AND estado = 'disponible' AND activo = true",
         [producto.id]
       );
 
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
         c.nombre as categoria_nombre,
         CASE 
           WHEN p.requiere_serial = true THEN 
-            (SELECT COUNT(*)::int FROM existencias_serializadas es WHERE es.producto_id = p.id AND es.estado = 'disponible')
+            (SELECT COUNT(*)::int FROM existencias_serializadas es WHERE es.producto_id = p.id AND es.estado = 'disponible' AND es.activo = true)
           ELSE p.stock 
         END as stock_real
       FROM productos p

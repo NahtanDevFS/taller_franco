@@ -12,7 +12,7 @@ import {
   Box,
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
-import { calcularPrecioVenta } from "@/lib/utils";
+import { calcularPrecioVenta, esCategoriaBaterias } from "@/lib/utils";
 import BarcodeScanner from "@/components/ventas/BarcodeScanner";
 import styles from "./productoForm.module.css";
 
@@ -119,8 +119,9 @@ function ProductFormContent() {
 
   const handleCategoriaChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const catId = e.target.value;
-    //lógica legacy para baterías
-    const isBatteryCategory = catId === "6";
+    //B16: las baterías se reconocen por el nombre de la categoría, no por un id fijo
+    const categoria = categorias.find((c) => String(c.id) === catId);
+    const isBatteryCategory = esCategoriaBaterias(categoria?.nombre);
 
     setFormData((prev) => ({
       ...prev,

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,7 +19,7 @@ export async function DELETE(
     await pool.query("DELETE FROM detalle_orden_servicio WHERE id = $1", [id]);
     return NextResponse.json({ success: true });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/detalles/[id]");
   }
 }
 
@@ -50,6 +51,6 @@ export async function PATCH(
     ]);
     return NextResponse.json(res.rows[0]);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/detalles/[id]");
   }
 }

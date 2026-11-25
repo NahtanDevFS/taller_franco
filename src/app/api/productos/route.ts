@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
       const sql = `
         SELECT 
             p.id, p.nombre, p.precio, 
-            (SELECT COUNT(*)::int FROM existencias_serializadas es WHERE es.producto_id = p.id AND es.estado = 'disponible') as stock
+            (SELECT COUNT(*)::int FROM existencias_serializadas es WHERE es.producto_id = p.id AND es.estado = 'disponible' AND es.activo = true) as stock
         FROM productos p 
         WHERE requiere_serial = true OR tiene_garantia = true 
         ORDER BY p.nombre ASC
@@ -24,7 +25,7 @@ export async function GET(request: Request) {
       const res = await pool.query(sql);
       return NextResponse.json(res.rows);
     } catch (error: any) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
+      return respuestaError(error, "/api/productos");
     }
   }
 
@@ -101,8 +102,10 @@ export async function GET(request: Request) {
 
     const allValues = [...queryParams, ...queryParams, limit, offset];
 
+    //B14: "bajo stock" aplica solo a productos del catálogo; un envase abierto
+    //se mide en litros y no se compara contra stock_minimo (que es en unidades)
     const outerWhere = lowStock
-      ? "WHERE unificados.stock <= unificados.stock_minimo"
+      ? "WHERE unificados.origen = 'catalogo' AND unificados.stock <= unificados.stock_minimo"
       : "";
 
     const mainSql = `
@@ -163,13 +166,11 @@ export async function GET(request: Request) {
     const lowStockCondProd = lowStock
       ? `AND (${dynamicStockLogic}) <= p.stock_minimo`
       : "";
-    const lowStockCondPart = lowStock
-      ? `AND ip.cantidad_restante <= p.stock_minimo`
-      : "";
+    const lowStockCondPart = lowStock ? `AND false` : "";
 
     const countSql = `
       SELECT COUNT(*) as total FROM (
-        SELECT p.id FROM productos p WHERE p.tipo = 'producto' ${countWhereProd}
+        SELECT p.id FROM productos p WHERE p.tipo = 'producto' ${countWhereProd} ${lowStockCondProd}
         UNION ALL
         SELECT ip.id FROM inventario_parcial ip 
         JOIN productos p ON ip.producto_id = p.id 
@@ -200,8 +201,7 @@ export async function GET(request: Request) {
       totalPages: Math.ceil(parseInt(countRes.rows[0].total) / limit),
     });
   } catch (error: any) {
-    console.error("Error fetching products:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/productos");
   }
 }
 
@@ -284,11 +284,7 @@ export async function POST(request: Request) {
     return NextResponse.json(res.rows[0]);
   } catch (error: any) {
     await client.query("ROLLBACK");
-    console.error("ERROR SQL EN POST PRODUCTO:", error);
-    return NextResponse.json(
-      { error: error.message || "Error al guardar producto" },
-      { status: 500 }
-    );
+    return respuestaError(error, "/api/productos");
   } finally {
     client.release();
   }

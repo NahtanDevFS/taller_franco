@@ -246,20 +246,22 @@ export default function HistorialVentasPage() {
                       </button>
                     </Link>
 
-                    <Link href={`/ventas/nueva?id=${v.id}`}>
-                      <button
-                        title="Editar"
-                        style={{
-                          marginRight: 10,
-                          background: "none",
-                          border: "none",
-                          cursor: "pointer",
-                          color: "var(--color-secondary)",
-                        }}
-                      >
-                        <Edit size={18} />
-                      </button>
-                    </Link>
+                    {v.estado !== "anulada" && (
+                      <Link href={`/ventas/nueva?id=${v.id}`}>
+                        <button
+                          title="Editar"
+                          style={{
+                            marginRight: 10,
+                            background: "none",
+                            border: "none",
+                            cursor: "pointer",
+                            color: "var(--color-secondary)",
+                          }}
+                        >
+                          <Edit size={18} />
+                        </button>
+                      </Link>
+                    )}
 
                     {v.estado === "pendiente" && (
                       <button

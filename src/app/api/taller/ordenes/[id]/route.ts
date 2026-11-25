@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
 
@@ -48,7 +49,7 @@ export async function GET(
       detalles: resDetalles.rows,
     });
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/ordenes/[id]");
   }
 }
 
@@ -71,6 +72,11 @@ export async function PATCH(
     const valores = [];
     let contador = 1;
 
+    //B18: estado validado antes de llegar al CHECK de la base de datos
+    const ESTADOS_ORDEN = ["pendiente", "en_proceso", "terminado", "cancelado"];
+    if (body.estado !== undefined && !ESTADOS_ORDEN.includes(body.estado)) {
+      return NextResponse.json({ error: "Estado de orden no válido" }, { status: 400 });
+    }
     if (body.estado) {
       campos.push(`estado = $${contador++}`);
       valores.push(body.estado);
@@ -93,6 +99,6 @@ export async function PATCH(
     const res = await pool.query(sql, valores);
     return NextResponse.json(res.rows[0]);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return respuestaError(error, "/api/taller/ordenes/[id]");
   }
 }
