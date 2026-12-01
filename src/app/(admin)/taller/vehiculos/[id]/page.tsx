@@ -211,7 +211,7 @@ export default function VehiculoDetallePage({
                 border: "1px solid #f1f5f9",
               }}
             >
-              "{vehiculo.notas}"
+              &quot;{vehiculo.notas}&quot;
             </div>
           )}
         </div>

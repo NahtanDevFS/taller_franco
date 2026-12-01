@@ -14,6 +14,7 @@ import {
   Pie,
 } from "recharts";
 import { formatoQuetzal } from "@/lib/utils";
+import Link from "next/link";
 import {
   DollarSign,
   Package,
@@ -415,6 +416,19 @@ export default function DashboardPage() {
                 >
                   Más Vendidos (Top 5)
                 </h3>
+                <Link
+                  href="/dashboard/vendidos"
+                  style={{
+                    marginLeft: "auto",
+                    fontSize: "0.8rem",
+                    color: "var(--color-primary)",
+                    fontWeight: 600,
+                    textDecoration: "none",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  Ver todos →
+                </Link>
               </div>
               <table className={styles.compactTable}>
                 <thead>

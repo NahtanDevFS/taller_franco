@@ -77,3 +77,13 @@ export const formatUnit = (unit: string | null | undefined): string => {
 
   return unit.substring(0, 3); //fallback de primeras 3 letras si no conocemos la unidad
 };
+
+/** fecha (y opcionalmente hora) en hora de Guatemala, formato corto dd/mm/aa */
+export const fechaGT = (fecha: string | Date, conHora = false): string =>
+  new Date(fecha).toLocaleString("es-GT", {
+    timeZone: "America/Guatemala",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    ...(conHora ? { hour: "2-digit", minute: "2-digit" } : {}),
+  });

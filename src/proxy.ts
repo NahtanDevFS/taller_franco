@@ -13,7 +13,8 @@ export const config = {
      * _next/image (optimización de imágenes)
      * favicon.ico (icono del navegador)
      * api/auth (rutas de autenticación)
+     * imágenes y archivos estáticos de /public (no necesitan validar sesión)
      */
-    "/((?!_next/static|_next/image|favicon.ico|auth).*)",
+    "/((?!_next/static|_next/image|favicon.ico|auth|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|woff2?)$).*)",
   ],
 };

@@ -1,0 +1,189 @@
+.encabezado {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.volver {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: white;
+  color: var(--color-text);
+  flex-shrink: 0;
+}
+
+.nota {
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+
+.presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.chip {
+  border: 1px solid #e2e8f0;
+  background: white;
+  color: #475569;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: var(--color-primary);
+}
+
+.chipActivo {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: white;
+  font-weight: 600;
+}
+
+.filtros {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.fecha {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted);
+}
+
+.fecha input {
+  padding: 7px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-family: inherit;
+}
+
+.buscador {
+  flex: 1;
+  min-width: 220px;
+  position: relative;
+}
+
+.limpiar {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  display: flex;
+}
+
+.resumen {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.tarjeta {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tarjeta span {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.tarjeta strong {
+  font-size: 1.15rem;
+  color: var(--color-text);
+}
+
+.thOrden {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.thOrden svg {
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.thActivo {
+  color: var(--color-primary) !important;
+}
+
+.numero {
+  white-space: nowrap;
+}
+
+.vacio {
+  text-align: center;
+  padding: 24px !important;
+  color: #94a3b8;
+}
+
+.error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 10px 12px;
+  border-radius: 6px;
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+}
+
+@media (max-width: 768px) {
+  .chip {
+    padding: 5px 10px;
+    font-size: 0.78rem;
+  }
+
+  .filtros {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .fecha input {
+    width: 100%;
+  }
+
+  .buscador {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .resumen {
+    gap: 6px;
+  }
+
+  .tarjeta {
+    padding: 8px 10px;
+  }
+
+  .tarjeta strong {
+    font-size: 0.95rem;
+  }
+}

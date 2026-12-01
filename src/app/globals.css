@@ -21,3 +21,54 @@ body {
 * {
   box-sizing: border-box;
 }
+
+/* ---- utilidades responsive ---- */
+.soloMovil {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* todo lo que usa rem se reduce ~12% en teléfono */
+  html {
+    font-size: 14px;
+  }
+
+  .ocultarMovil {
+    display: none !important;
+  }
+
+  /* el layout ya deja 10px de margen: sin doble relleno en la raíz de cada página */
+  main > div {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+    padding-top: 4px !important;
+  }
+
+  .soloMovil {
+    display: block;
+  }
+
+  /* tablas compactas: más columnas visibles sin desplazar */
+  main table {
+    min-width: 0 !important;
+  }
+
+  main table th,
+  main table td {
+    padding: 8px 6px !important;
+    font-size: 0.8rem !important;
+  }
+
+  main table th {
+    white-space: nowrap;
+  }
+
+  /* títulos de página más contenidos */
+  main h1 {
+    font-size: 1.25rem !important;
+  }
+
+  main h2 {
+    font-size: 1.1rem !important;
+  }
+}

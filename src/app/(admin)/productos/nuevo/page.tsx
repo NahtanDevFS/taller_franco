@@ -12,9 +12,24 @@ import {
   Box,
 } from "lucide-react";
 import { Toaster, toast } from "sonner";
-import { calcularPrecioVenta, esCategoriaBaterias } from "@/lib/utils";
+import {
+  calcularPrecioVenta,
+  esCategoriaBaterias,
+  fechaGT,
+  formatoQuetzal,
+} from "@/lib/utils";
 import BarcodeScanner from "@/components/ventas/BarcodeScanner";
 import styles from "./productoForm.module.css";
+
+const fechaHora = (f: string) => fechaGT(f, true);
+
+/** "Q100.00 → Q120.00", o "Q120.00" si no cambió */
+const cambio = (antes: string | null, despues: string | null) => {
+  const a = antes === null ? null : Number(antes);
+  const d = despues === null ? null : Number(despues);
+  if (a === d) return d === null ? "-" : formatoQuetzal.format(d);
+  return `${a === null ? "-" : formatoQuetzal.format(a)} → ${d === null ? "-" : formatoQuetzal.format(d)}`;
+};
 
 function ProductFormContent() {
   const router = useRouter();
@@ -29,6 +44,20 @@ function ProductFormContent() {
   const [isManualCategoria, setIsManualCategoria] = useState(false);
 
   const [scannerOpen, setScannerOpen] = useState(false);
+
+  // stock con el que se abrió el formulario al editar: si no se cambia, no se envía
+  const [stockCargado, setStockCargado] = useState<number | null>(null);
+  // fecha del último cambio de precio e historial (solo al editar)
+  const [infoPrecio, setInfoPrecio] = useState<{
+    fecha: string | null;
+    historial: {
+      precio_anterior: string | null;
+      precio_nuevo: string | null;
+      costo_anterior: string | null;
+      costo_nuevo: string | null;
+      fecha: string;
+    }[];
+  } | null>(null);
 
   const initialFormState = {
     nombre: "",
@@ -79,6 +108,11 @@ function ProductFormContent() {
 
           const attrs = data.atributos || {};
 
+          setStockCargado(Number(data.stock));
+          setInfoPrecio({
+            fecha: data.precio_actualizado_at,
+            historial: data.historial_precios || [],
+          });
           setFormData({
             nombre: data.nombre,
             codigo_barras: data.codigo_barras || "",
@@ -156,10 +190,13 @@ function ProductFormContent() {
       atributosExtras.garantia_meses = formData.garantia_meses;
     }
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       ...formData,
       atributos: atributosExtras,
     };
+    // al editar, el stock solo viaja si se modificó: así no se pisa una venta hecha
+    // mientras el formulario estaba abierto
+    if (editId && Number(formData.stock) === stockCargado) delete payload.stock;
 
     try {
       const res = await fetch(url, {
@@ -373,8 +410,56 @@ function ProductFormContent() {
               }
               style={{ fontWeight: "bold" }}
             />
+            {editId && infoPrecio && (
+              <small
+                style={{ display: "block", marginTop: 5, color: "#64748b" }}
+              >
+                {infoPrecio.fecha
+                  ? `Último cambio de precio: ${fechaHora(infoPrecio.fecha)}`
+                  : "Último cambio de precio: sin registro (anterior al 01/12/2026)"}
+              </small>
+            )}
           </div>
         </div>
+
+        {editId && infoPrecio && infoPrecio.historial.length > 0 && (
+          <details style={{ marginBottom: 16 }}>
+            <summary
+              style={{ cursor: "pointer", color: "#475569", fontSize: "0.9rem" }}
+            >
+              Historial de precios ({infoPrecio.historial.length})
+            </summary>
+            <table
+              style={{
+                width: "100%",
+                marginTop: 8,
+                fontSize: "0.85rem",
+                borderCollapse: "collapse",
+              }}
+            >
+              <thead>
+                <tr style={{ textAlign: "left", color: "#64748b" }}>
+                  <th style={{ padding: 6 }}>Fecha</th>
+                  <th style={{ padding: 6 }}>Precio</th>
+                  <th style={{ padding: 6 }}>Costo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {infoPrecio.historial.map((h, i) => (
+                  <tr key={i} style={{ borderTop: "1px solid #e2e8f0" }}>
+                    <td style={{ padding: 6 }}>{fechaHora(h.fecha)}</td>
+                    <td style={{ padding: 6 }}>
+                      {cambio(h.precio_anterior, h.precio_nuevo)}
+                    </td>
+                    <td style={{ padding: 6 }}>
+                      {cambio(h.costo_anterior, h.costo_nuevo)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+        )}
 
         <div className={styles.row}>
           <div className={styles.formGroup}>
@@ -388,6 +473,7 @@ function ProductFormContent() {
               className={styles.input}
               disabled={formData.requiere_serial}
               required={!formData.requiere_serial}
+              min={0}
               value={formData.stock}
               placeholder={
                 formData.requiere_serial ? "Gestión por series" : "0"
@@ -404,6 +490,14 @@ function ProductFormContent() {
                   : {}
               }
             />
+            {editId && !formData.requiere_serial && (
+              <small
+                style={{ display: "block", marginTop: 5, color: "#64748b" }}
+              >
+                * Para sumar mercadería es mejor el botón de restock en la lista
+                de productos. Si cambias este número, se guarda tal cual.
+              </small>
+            )}
             {formData.requiere_serial && (
               <small
                 style={{ display: "block", marginTop: 5, color: "#64748b" }}

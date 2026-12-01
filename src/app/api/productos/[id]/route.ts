@@ -1,16 +1,13 @@
 import { NextResponse } from "next/server";
 import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { usuarioSesion } from "@/lib/api/sesion";
 
 type Params = Promise<{ id: string }>;
 
 //GET
 export async function GET(request: Request, { params }: { params: Params }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -22,6 +19,7 @@ export async function GET(request: Request, { params }: { params: Params }) {
         id, codigo_barras, nombre, descripcion, precio, costo, stock, stock_minimo,
         categoria_id, marca_id, url_imagen, tipo, created_at, updated_at,
         permite_fraccion, requiere_serial, tiene_garantia, atributos,
+        precio_actualizado_at,
         
         permite_fraccion as es_liquido,
         tiene_garantia as es_bateria,
@@ -40,7 +38,15 @@ export async function GET(request: Request, { params }: { params: Params }) {
       );
     }
 
-    return NextResponse.json(res.rows[0]);
+    // últimos cambios de precio/costo (los registra un trigger, ver migración historial_precios)
+    const historial = await pool.query(
+      `SELECT precio_anterior, precio_nuevo, costo_anterior, costo_nuevo, fecha
+       FROM historial_precios WHERE producto_id = $1
+       ORDER BY fecha DESC, id DESC LIMIT 10`,
+      [id]
+    );
+
+    return NextResponse.json({ ...res.rows[0], historial_precios: historial.rows });
   } catch (error: any) {
     return respuestaError(error, "/api/productos/[id]");
   }
@@ -48,10 +54,7 @@ export async function GET(request: Request, { params }: { params: Params }) {
 
 //PUT
 export async function PUT(request: Request, { params }: { params: Params }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -65,7 +68,6 @@ export async function PUT(request: Request, { params }: { params: Params }) {
       codigo_barras,
       precio,
       costo,
-      stock,
       stock_minimo,
       marca_id,
       nueva_marca_nombre,
@@ -75,6 +77,7 @@ export async function PUT(request: Request, { params }: { params: Params }) {
       requiere_serial,
       tiene_garantia,
       atributos,
+      stock,
     } = body;
 
     const finalAtributos = atributos || {};
@@ -124,13 +127,16 @@ export async function PUT(request: Request, { params }: { params: Params }) {
       }
     }
 
+    // el stock solo se escribe si el formulario lo envía (el cliente lo omite si no se cambió).
+    // si se sobrescribiera siempre, una venta hecha mientras el formulario estaba abierto se "devolvería" al guardar.
+    // para sumar mercadería existe POST /api/productos/[id]/stock.
     const sql = `
-      UPDATE productos 
-      SET 
-        nombre = $1, codigo_barras = $2, precio = $3, costo = $4, stock = $5, stock_minimo = $6, 
-        marca_id = $7, categoria_id = $8, 
-        permite_fraccion = $9, requiere_serial = $10, tiene_garantia = $11, atributos = $12
-      WHERE id = $13
+      UPDATE productos
+      SET
+        nombre = $1, codigo_barras = $2, precio = $3, costo = $4, stock_minimo = $5,
+        marca_id = $6, categoria_id = $7,
+        permite_fraccion = $8, requiere_serial = $9, tiene_garantia = $10, atributos = $11
+      WHERE id = $12
       RETURNING *
     `;
 
@@ -139,7 +145,6 @@ export async function PUT(request: Request, { params }: { params: Params }) {
       finalCodigo,
       precio,
       costo || 0,
-      stock,
       stock_minimo,
       finalMarcaId,
       finalCategoriaId,
@@ -154,6 +159,22 @@ export async function PUT(request: Request, { params }: { params: Params }) {
       throw new ErrorNegocio("Producto no encontrado", 404);
     }
 
+    if (stock !== undefined && stock !== null && stock !== "") {
+      const nuevoStock = Number(stock);
+      if (!Number.isInteger(nuevoStock) || nuevoStock < 0) {
+        throw new ErrorNegocio("El stock debe ser un número entero mayor o igual a 0", 400);
+      }
+      const p = res.rows[0];
+      // los seriales calculan su stock desde productos_series y los servicios no manejan stock
+      if (p.tipo === "producto" && !p.requiere_serial) {
+        const upd = await client.query(
+          "UPDATE productos SET stock = $1 WHERE id = $2 RETURNING stock",
+          [nuevoStock, id]
+        );
+        p.stock = upd.rows[0].stock;
+      }
+    }
+
     await client.query("COMMIT");
     return NextResponse.json(res.rows[0]);
   } catch (error: any) {
@@ -166,10 +187,7 @@ export async function PUT(request: Request, { params }: { params: Params }) {
 
 //DELETE
 export async function DELETE(request: Request, { params }: { params: Params }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

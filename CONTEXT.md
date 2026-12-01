@@ -53,7 +53,7 @@ src/
 │   ├── supabase/{client,server,middleware}.ts  # clientes SSR de Supabase (solo auth)
 │   ├── supabaseClient.ts       # cliente legacy (supabase-js), casi sin uso
 │   ├── api/errores.ts          # ErrorNegocio + respuestaError (todas las rutas responden errores con esto)
-│   ├── api/sesion.ts           # usuarioActual() -> user o respuesta 401
+│   ├── api/sesion.ts           # usuarioSesion()/usuarioActual(): reutilizan la sesión que validó el proxy
 │   ├── ventas/inventario.ts    # aplicarItemVenta, restaurarStock, calcularTotales (única lógica de ventas)
 │   ├── ventas/carrito.ts       # lógica pura del carrito del POS
 │   ├── notas.ts                # validarItemsNota
@@ -81,7 +81,7 @@ src/
 ### Patrón general
 - **Páginas**: componentes cliente que hacen `fetch('/api/...')` y muestran toasts con `sonner`.
 - **API routes**: cada handler (1) crea el cliente Supabase de servidor y verifica `auth.getUser()` → 401 si no hay sesión, (2) ejecuta SQL parametrizado con `pool.query` o, para operaciones multi‑paso, `pool.connect()` + `BEGIN/COMMIT/ROLLBACK`.
-- **Autenticación**: `src/proxy.ts` → `updateSession` redirige a `/login` si no hay usuario y de `/` o `/login` a `/dashboard` si lo hay.
+- **Autenticación**: `src/proxy.ts` → `updateSession` redirige a `/login` si no hay usuario y de `/` o `/login` a `/dashboard` si lo hay. En `/api/*` el proxy valida la sesión **una vez** y pasa el id en el encabezado interno `x-taller-usuario-id` (borra el que mande el navegador); las rutas lo leen con `usuarioSesion()` en vez de volver a llamar a Supabase Auth.
 - **Sin roles efectivos**: la tabla `usuarios` tiene `rol`, pero el código no lo verifica; cualquier usuario autenticado puede hacer todo.
 - **Borrado lógico** en la mayoría de entidades (`activo = false`, ventas `estado = 'anulada'`); borrado físico solo en productos sin ventas, notas y detalles de orden.
 
@@ -174,16 +174,19 @@ Por cada ítem:
 | Ruta | Métodos | Uso |
 |---|---|---|
 | `/api/productos` | GET (paginado 20, `q`, `cat`, `marca`, `lowStock`, `type=all_batteries`), POST | Lista unifica catálogo + envases abiertos (`origen: 'catalogo' \| 'parcial'`, `uid` único) |
-| `/api/productos/[id]` | GET, PUT, DELETE (409 si tiene ventas) | CRUD; crea marca/categoría nueva al vuelo (`nueva_marca_nombre`, `nueva_categoria_nombre`) |
+| `/api/productos/[id]` | GET (incluye `precio_actualizado_at` e `historial_precios`), PUT, DELETE (409 si tiene ventas) | CRUD (PUT solo modifica `stock` si el body lo trae; el formulario lo omite si no se cambió); crea marca/categoría nueva al vuelo (`nueva_marca_nombre`, `nueva_categoria_nombre`) |
+| `/api/productos/[id]/stock` | POST `{modo, cantidad}` (modo: `sumar` o `fijar`) | Restock rápido; entero, bloquea la fila (`FOR UPDATE`); no aplica a serializados ni servicios |
 | `/api/productos/buscar-codigo` | GET | Serial o código de barras |
 | `/api/marcas`, `/api/categorias` | GET | Catálogos |
 | `/api/inventario-parcial` | GET, PATCH (baja) | Envases abiertos |
-| `/api/seriales` | GET (`q`, `estado`), PATCH | Seriales y garantías |
+| `/api/seriales` | GET (`q`, `estado`, `producto`), PATCH | Seriales y garantías |
+| `/api/seriales/productos` | GET | Tipos de batería (productos con serial) con disponibles/total |
 | `/api/seriales/batch` | POST | Carga masiva |
 | `/api/ventas` | GET (paginado, `startDate`, `endDate`, `showAnuladas`), POST | Historial / registrar |
 | `/api/ventas/[id]` | GET, PUT, DELETE, PATCH | Detalle / editar / anular / estado |
 | `/api/ventas/scan` | GET | Escaneo alternativo (**no usado por el front**) |
 | `/api/dashboard/summary`, `/api/dashboard/chart` | GET | Métricas |
+| `/api/dashboard/productos-vendidos` | GET `?startDate&endDate` (opcionales) | Cantidad, nº de ventas, ingresos y última venta por producto; excluye anuladas; líquidos con `envases` |
 | `/api/taller/vehiculos` | GET (`q`), POST | Búsqueda / alta vehículo+cliente |
 | `/api/taller/vehiculos/[id]` | GET (vehículo + historial), PATCH, DELETE (lógico) | |
 | `/api/taller/clientes` | GET (`q` ≥ 2 chars) | Autocompletar |

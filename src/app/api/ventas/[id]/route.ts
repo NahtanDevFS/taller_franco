@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { usuarioSesion } from "@/lib/api/sesion";
 import {
   aplicarItemVenta,
   calcularTotales,
@@ -24,10 +24,7 @@ async function bloquearVenta(client: any, id: string): Promise<string> {
 
 //GET para obtener detalle de la venta
 export async function GET(req: Request, { params }: { params: Params }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -81,10 +78,7 @@ export async function GET(req: Request, { params }: { params: Params }) {
 
 //DELETE para anular una venta (eliminación lógica)
 export async function DELETE(req: Request, { params }: { params: Params }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -119,10 +113,7 @@ export async function DELETE(req: Request, { params }: { params: Params }) {
 //PUT para editar una venta: devuelve al inventario lo de la versión anterior
 //y vuelve a aplicar los ítems nuevos con la misma lógica que al crearla
 export async function PUT(req: Request, { params }: { params: Params }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -176,10 +167,7 @@ export async function PUT(req: Request, { params }: { params: Params }) {
 //PATCH para cambiar el estado de pago (pendiente <-> completada).
 //anular se hace solo por DELETE, que es el que devuelve el inventario.
 export async function PATCH(request: Request, { params }: { params: Params }) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

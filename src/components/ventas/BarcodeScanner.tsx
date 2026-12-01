@@ -144,8 +144,7 @@ export default function BarcodeScanner({
     if (videoTrackRef.current && hasTorch) {
       try {
         await videoTrackRef.current.applyConstraints({
-          // @ts-ignore
-          advanced: [{ torch: !torchOn }],
+          advanced: [{ torch: !torchOn } as MediaTrackConstraintSet],
         });
         setTorchOn(!torchOn);
       } catch (err) {
@@ -208,34 +207,37 @@ export default function BarcodeScanner({
             const track = stream.getVideoTracks()[0];
             videoTrackRef.current = track;
 
-            const capabilities = track.getCapabilities
-              ? track.getCapabilities()
-              : {};
+            // zoom/torch/focusMode no están en los tipos estándar de MediaTrackCapabilities
+            const capabilities = (
+              track.getCapabilities ? track.getCapabilities() : {}
+            ) as {
+              zoom?: { min: number; max: number; step: number };
+              torch?: boolean;
+              focusMode?: string[];
+            };
 
-            // @ts-ignore
-            if (capabilities.zoom) {
-              // @ts-ignore
-              const { min, max, step } = capabilities.zoom;
+            const zoomCap = capabilities.zoom;
+            if (zoomCap) {
+              const { min, max, step } = zoomCap;
               setZoomCap({ min, max, step });
               setZoom(min);
             } else {
               setZoomCap(null);
             }
 
-            // @ts-ignore
             if (capabilities.torch) {
               setHasTorch(true);
             } else {
               setHasTorch(false);
             }
 
-            // @ts-ignore
-            const focusMode = capabilities.focusMode as string[] | undefined;
+            const focusMode = capabilities.focusMode;
             if (focusMode && focusMode.includes("continuous")) {
               track
                 .applyConstraints({
-                  // @ts-ignore
-                  advanced: [{ focusMode: "continuous" }],
+                  advanced: [
+                    { focusMode: "continuous" } as MediaTrackConstraintSet,
+                  ],
                 })
                 .catch((err) => console.log("Enfoque no soportado:", err));
             }

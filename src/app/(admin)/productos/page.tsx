@@ -1,10 +1,21 @@
 "use client";
 import { useState, useEffect, useCallback } from "react";
 import styles from "./productos.module.css";
-import { formatoQuetzal, formatUnit } from "@/lib/utils";
+import { fechaGT, formatoQuetzal, formatUnit } from "@/lib/utils";
 import { Toaster, toast } from "sonner";
-import { Search, X, Edit, Trash2, AlertTriangle, Info } from "lucide-react";
+import {
+  Search,
+  X,
+  Edit,
+  Trash2,
+  AlertTriangle,
+  Info,
+  PackagePlus,
+} from "lucide-react";
 import Link from "next/link";
+import RestockModal, {
+  ProductoRestock,
+} from "@/components/productos/RestockModal";
 
 export default function ProductosPage() {
   const [productos, setProductos] = useState<any[]>([]);
@@ -18,6 +29,7 @@ export default function ProductosPage() {
   const [totalPages, setTotalPages] = useState(1);
 
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [restock, setRestock] = useState<ProductoRestock | null>(null);
 
   const fetchProductos = useCallback(async () => {
     const params = new URLSearchParams({
@@ -98,6 +110,19 @@ export default function ProductosPage() {
   return (
     <div className={styles.container}>
       <Toaster position="top-right" />
+      {restock && (
+        <RestockModal
+          producto={restock}
+          onClose={() => setRestock(null)}
+          onSaved={({ stock, stock_anterior }) => {
+            toast.success(
+              `${restock.nombre}: stock ${stock_anterior} → ${stock}`,
+            );
+            setRestock(null);
+            fetchProductos();
+          }}
+        />
+      )}
 
       <div className={styles.header}>
         <h1 className={styles.title}>Inventario</h1>
@@ -190,13 +215,13 @@ export default function ProductosPage() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>Código</th>
+              <th className="ocultarMovil">Código</th>
               <th>Nombre</th>
-              <th>Categoría</th>
-              <th>Marca</th>
+              <th className="ocultarMovil">Categoría</th>
+              <th className="ocultarMovil">Marca</th>
               <th>Stock</th>
               <th>Precio</th>
-              <th>Acciones</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -206,18 +231,37 @@ export default function ProductosPage() {
                 const attrs = p.atributos || {};
                 const unidad = formatUnit(attrs.unidad_medida);
                 const capacidad = parseFloat(attrs.capacidad || 0);
+                const puedeRestock =
+                  !esAbierto &&
+                  p.origen !== "parcial" &&
+                  p.tipo === "producto" &&
+                  !p.requiere_serial;
+                const subtitulo = [
+                  esAbierto ? null : p.codigo_barras,
+                  p.categoria_nombre,
+                  p.marca_nombre,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
 
                 return (
                   <tr key={p.uid || p.id}>
-                    <td className={styles.cellId}>{p.codigo_barras || "-"}</td>
+                    <td className={`${styles.cellId} ocultarMovil`}>
+                      {p.codigo_barras || "-"}
+                    </td>
                     <td>
                       {p.nombre}
                       {p.requiere_serial && (
                         <span className={styles.badgeBateria}>Serial</span>
                       )}
+                      {subtitulo && (
+                        <div className={`${styles.subtitulo} soloMovil`}>
+                          {subtitulo}
+                        </div>
+                      )}
                     </td>
-                    <td>{p.categoria_nombre || "-"}</td>
-                    <td>{p.marca_nombre || "Genérico"}</td>
+                    <td className="ocultarMovil">{p.categoria_nombre || "-"}</td>
+                    <td className="ocultarMovil">{p.marca_nombre || "Genérico"}</td>
 
                     <td
                       className={
@@ -267,11 +311,31 @@ export default function ProductosPage() {
                           <Info size={14} color="#059669" />
                         </div>
                       ) : (
-                        formatoQuetzal.format(p.precio)
+                        <>
+                          {formatoQuetzal.format(p.precio)}
+                          {p.precio_actualizado_at && (
+                            <div
+                              className={styles.subtitulo}
+                              title="Fecha del último cambio de precio"
+                            >
+                              act. {fechaGT(p.precio_actualizado_at)}
+                            </div>
+                          )}
+                        </>
                       )}
                     </td>
 
-                    <td>
+                    <td className={styles.cellAcciones}>
+                      {puedeRestock && (
+                        <button
+                          className={`${styles.btnIcon} ${styles.btnRestock}`}
+                          title="Restock"
+                          aria-label={`Restock de ${p.nombre}`}
+                          onClick={() => setRestock(p)}
+                        >
+                          <PackagePlus size={18} />
+                        </button>
+                      )}
                       <Link href={`/productos/nuevo?id=${p.id}`}>
                         <button className={styles.btnIcon} title="Editar">
                           <Edit size={18} />

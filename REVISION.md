@@ -24,14 +24,20 @@ Revisión del 2026-11-19; correcciones del 2026-11-24. Cómo probar cada correcc
 | B16 | 🟡 | Categoría de baterías fija por id (`"6"`) | ✅ |
 | B17 | 🟠 | `/api/taller` devolvía vehículos dados de baja | ✅ |
 | B18 | 🟡 | Validaciones de taller (km 0, placa de vehículo dado de baja, borrar campos, teléfono duplicado, estado) | ✅ |
-| B19 | 🟠 | Sin control de roles | ⏸ requiere decisión |
+| B19 | 🟠 | Sin control de roles | ⏸ pospuesto (hoy solo hay 2 admins) |
 | B20 | 🟡 | API sin sesión respondía con redirect HTML | ✅ |
 | B21 | 🟡 | Errores internos de Postgres expuestos al usuario | ✅ |
 | B22 | 🟡 | `/api/notas` sin chequeo de sesión ni validación al editar | ✅ |
 | B23 | 🔴 | Venta desde envase abierto guardaba el costo del envase completo por litro | ✅ código · ⚠️ datos en prod. |
 | B24 | 🔴 | Cualquier cuenta de Auth tiene acceso total a la BD vía REST | ⚠️ acción en Supabase |
 
-## Pendiente en producción (lo aplicas tú)
+## Producción
+
+Aplicado el 2026-11-25: migración `stock_no_negativo`, script B23 (38 líneas) y registro público desactivado (B24).
+
+**Pendiente:** migración [`20261201000000_historial_precios.sql`](supabase/migrations/20261201000000_historial_precios.sql) (fecha de último cambio de precio + historial de precios/costos). Solo agrega una columna, una tabla y dos triggers; no modifica datos. **Hay que aplicarla antes de desplegar el código nuevo**: las APIs de productos ya leen `precio_actualizado_at` y `historial_precios`.
+
+## Pendiente en producción (histórico)
 
 1. **Migración** [`20261124000000_stock_no_negativo.sql`](supabase/migrations/20261124000000_stock_no_negativo.sql): `CHECK (stock >= 0)` en productos y `CHECK (cantidad_restante >= 0)` en envases abiertos. Antes, correr las 2 consultas de verificación del encabezado.
 2. **Script B23** [`supabase/scripts/b23_corregir_costo_envases_abiertos.sql`](supabase/scripts/b23_corregir_costo_envases_abiertos.sql): corrige el costo de **38 líneas** (≈ **Q12,666** de costo de más en ventas completadas, según la copia del 16-nov). Correr la vista previa, revisar, y luego el bloque de corrección (termina en `ROLLBACK`; cambiar a `COMMIT`). Es idempotente. Ya aplicado en la base de desarrollo.

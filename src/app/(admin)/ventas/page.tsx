@@ -15,6 +15,16 @@ import {
 import styles from "../productos/productos.module.css";
 import stylesHistorial from "./historialVentas.module.css";
 
+const fechaCorta = (fecha: string) =>
+  new Date(fecha).toLocaleString("es-GT", {
+    timeZone: "America/Guatemala",
+    day: "2-digit",
+    month: "2-digit",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 export default function HistorialVentasPage() {
   const [ventas, setVentas] = useState<any[]>([]);
   const [page, setPage] = useState(1);
@@ -23,35 +33,37 @@ export default function HistorialVentasPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [showAnuladas, setShowAnuladas] = useState(false);
+  // fechas que realmente se aplican (las de los inputs solo cuentan al pulsar Filtrar)
+  const [rango, setRango] = useState({ startDate: "", endDate: "" });
+  const [recarga, setRecarga] = useState(0);
 
-  const fetchVentas = async (p = page) => {
+  useEffect(() => {
+    let cancelado = false;
     const params = new URLSearchParams({
-      page: p.toString(),
-      startDate,
-      endDate,
+      page: page.toString(),
+      startDate: rango.startDate,
+      endDate: rango.endDate,
       showAnuladas: showAnuladas.toString(),
     });
+    fetch(`/api/ventas?${params}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelado && data.data) {
+          setVentas(data.data);
+          setTotalPages(data.totalPages);
+        }
+      })
+      .catch(console.error);
+    return () => {
+      cancelado = true;
+    };
+  }, [page, rango, showAnuladas, recarga]);
 
-    const res = await fetch(`/api/ventas?${params}`);
-    const data = await res.json();
-    if (data.data) {
-      setVentas(data.data);
-      setTotalPages(data.totalPages);
-    }
-  };
-
-  useEffect(() => {
-    fetchVentas(page);
-  }, [page]);
-
-  useEffect(() => {
-    setPage(1);
-    fetchVentas(1);
-  }, [showAnuladas]);
+  const fetchVentas = () => setRecarga((n) => n + 1);
 
   const handleFilter = () => {
     setPage(1);
-    fetchVentas(1);
+    setRango({ startDate, endDate });
   };
 
   const clearFilters = () => {
@@ -59,14 +71,7 @@ export default function HistorialVentasPage() {
     setEndDate("");
     setShowAnuladas(false);
     setPage(1);
-    fetch(`/api/ventas?page=1`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.data) {
-          setVentas(data.data);
-          setTotalPages(data.totalPages);
-        }
-      });
+    setRango({ startDate: "", endDate: "" });
   };
 
   const handlePagar = async (venta: any) => {
@@ -98,7 +103,7 @@ export default function HistorialVentasPage() {
           const err = await res.json();
           throw new Error(err.error || "Error al anular");
         }
-        return fetchVentas();
+        fetchVentas();
       }),
       {
         loading: "Anulando venta...",
@@ -120,7 +125,7 @@ export default function HistorialVentasPage() {
   };
 
   return (
-    <div style={{ padding: 20 }}>
+    <div className={styles.container}>
       <Toaster position="top-right" richColors />
       <div className={stylesHistorial.header}>
         <h1 className={stylesHistorial.titleVentas}>Historial de ventas</h1>
@@ -132,7 +137,10 @@ export default function HistorialVentasPage() {
       </div>
 
       <div className={`${styles.filterBar} ${stylesHistorial.filterContainer}`}>
-        <span style={{ fontWeight: "bold", color: "var(--color-text-muted)" }}>
+        <span
+          className="ocultarMovil"
+          style={{ fontWeight: "bold", color: "var(--color-text-muted)" }}
+        >
           Filtrar por fecha:
         </span>
         <div className={stylesHistorial.dateGroup}>
@@ -174,12 +182,18 @@ export default function HistorialVentasPage() {
             <X size={18} />
           </button>
         )}
-        <div style={{ height: 24, width: 1, background: "#cbd5e1" }}></div>
+        <div
+          className="ocultarMovil"
+          style={{ height: 24, width: 1, background: "#cbd5e1" }}
+        ></div>
         <label className={stylesHistorial.checkboxContainer}>
           <input
             type="checkbox"
             checked={showAnuladas}
-            onChange={(e) => setShowAnuladas(e.target.checked)}
+            onChange={(e) => {
+              setShowAnuladas(e.target.checked);
+              setPage(1);
+            }}
             style={{ width: 16, height: 16, cursor: "pointer" }}
           />
           <span
@@ -195,11 +209,13 @@ export default function HistorialVentasPage() {
           <thead>
             <tr style={{ background: "#f1f5f9", textAlign: "left" }}>
               <th className={stylesHistorial.tableCell}>ID</th>
-              <th className={stylesHistorial.tableCell}>Fecha</th>
+              <th className={`${stylesHistorial.tableCell} ocultarMovil`}>Fecha</th>
               <th className={stylesHistorial.tableCell}>Cliente</th>
               <th className={stylesHistorial.tableCell}>Total</th>
-              <th className={stylesHistorial.tableCell}>Estado</th>
-              <th className={stylesHistorial.tableCell}>Acciones</th>
+              <th className={`${stylesHistorial.tableCell} ocultarMovil`}>
+                Estado
+              </th>
+              <th className={stylesHistorial.tableCell}></th>
             </tr>
           </thead>
           <tbody>
@@ -217,17 +233,29 @@ export default function HistorialVentasPage() {
                     v.estado === "anulada" ? stylesHistorial.rowAnulada : ""
                   }
                 >
-                  <td className={stylesHistorial.tableCell}>#{v.id}</td>
                   <td className={stylesHistorial.tableCell}>
-                    {new Date(v.fecha_venta).toLocaleString()}
+                    <strong>#{v.id}</strong>
+                    <div className={`${stylesHistorial.subtexto} soloMovil`}>
+                      {fechaCorta(v.fecha_venta)}
+                    </div>
+                  </td>
+                  <td className={`${stylesHistorial.tableCell} ocultarMovil`}>
+                    {fechaCorta(v.fecha_venta)}
                   </td>
                   <td className={stylesHistorial.tableCell}>
                     {v.cliente || "CF"}
                   </td>
                   <td style={{ padding: 12, fontWeight: "bold" }}>
                     {formatoQuetzal.format(v.total)}
+                    <div className="soloMovil">
+                      <span
+                        className={`${stylesHistorial.badge} ${getStatusBadgeClass(v.estado)}`}
+                      >
+                        {v.estado?.toUpperCase()}
+                      </span>
+                    </div>
                   </td>
-                  <td style={{ padding: 12 }}>
+                  <td style={{ padding: 12 }} className="ocultarMovil">
                     <span
                       className={`${
                         stylesHistorial.badge
@@ -236,7 +264,7 @@ export default function HistorialVentasPage() {
                       {v.estado?.toUpperCase()}
                     </span>
                   </td>
-                  <td style={{ padding: 12 }}>
+                  <td style={{ padding: 12 }} className={stylesHistorial.cellAcciones}>
                     <Link href={`/ventas/${v.id}`}>
                       <button
                         className={`${stylesHistorial.actionBtn} ${stylesHistorial.btnView}`}

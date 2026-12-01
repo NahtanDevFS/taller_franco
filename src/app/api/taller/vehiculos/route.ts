@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
 import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { usuarioSesion } from "@/lib/api/sesion";
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -45,10 +42,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

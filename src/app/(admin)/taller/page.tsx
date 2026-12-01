@@ -97,7 +97,7 @@ export default function TallerPage() {
 
       {!loading && busqueda.length > 0 && resultados.length === 0 && (
         <div className={styles.emptyState}>
-          <p>No se encontró ningún vehículo con "{busqueda}"</p>
+          <p>No se encontró ningún vehículo con &quot;{busqueda}&quot;</p>
           <Link
             href="/taller/nuevo"
             style={{

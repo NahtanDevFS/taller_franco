@@ -16,6 +16,7 @@ import {
   Barcode,
   Car,
   NotebookPen,
+  BarChart3,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -40,6 +41,11 @@ export default function Sidebar({
       name: "Dashboard",
       path: "/dashboard",
       icon: <LayoutDashboard size={20} />,
+    },
+    {
+      name: "Vendido por producto",
+      path: "/dashboard/vendidos",
+      icon: <BarChart3 size={20} />,
     },
     { name: "Productos", path: "/productos", icon: <Package size={20} /> },
     { name: "Ventas", path: "/ventas", icon: <ShoppingCart size={20} /> },

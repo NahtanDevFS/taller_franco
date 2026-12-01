@@ -161,6 +161,20 @@
   color: #ef4444;
 }
 
+.btnRestock {
+  color: #059669;
+}
+
+.cellAcciones {
+  white-space: nowrap;
+}
+
+.subtitulo {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  margin-top: 2px;
+}
+
 .pageBtn {
   padding: 8px 15px;
   border-radius: 6px;
@@ -183,13 +197,29 @@
   }
 
   .filterBar {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .searchContainer {
+    grid-column: 1 / -1;
   }
 
   .searchContainer,
   .filterSelect {
     width: 100%;
+    min-width: 0;
     flex: none;
+  }
+
+  .filterSelect {
+    padding: 8px;
+    font-size: 0.85rem;
+  }
+
+  .searchInput {
+    padding-top: 8px;
+    padding-bottom: 8px;
   }
 
   .table td {
@@ -199,5 +229,34 @@
 
   .cellId {
     font-size: 0.8rem;
+  }
+
+  .container {
+    padding: 0;
+  }
+
+  .title {
+    font-size: 1.2rem;
+  }
+
+  .header {
+    flex-direction: row;
+    align-items: center;
+  }
+
+  .btnPrimary {
+    padding: 8px 12px;
+    font-size: 0.85rem;
+  }
+
+  .filterBar {
+    padding: 10px;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .btnIcon {
+    margin-right: 0;
+    padding: 6px;
   }
 }

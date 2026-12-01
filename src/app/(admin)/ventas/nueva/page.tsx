@@ -1266,7 +1266,7 @@ function POSContent() {
                         onClick={() => {
                           const valorActual = parseFloat(liquidQuantity) || 0;
                           const nuevoTotal = valorActual + valorASumar;
-                          let stockMaximoDisponible =
+                          const stockMaximoDisponible =
                             pendingLiquidProduct.origen === "parcial"
                               ? pendingLiquidProduct.stock
                               : pendingLiquidProduct.stock *

@@ -144,11 +144,81 @@
   cursor: not-allowed;
 }
 
+.subtexto {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  font-weight: normal;
+  white-space: nowrap;
+}
+
+.cellAcciones {
+  white-space: nowrap;
+}
+
 @media (max-width: 900px) {
   .titleVentas {
     font-size: 18px;
   }
   .buttonPOS {
     font-size: 0.75rem !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .header {
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .buttonPOS {
+    padding: 8px 12px;
+  }
+
+  .filterContainer {
+    display: flex !important;
+    flex-direction: row;
+    flex-wrap: wrap;
+    background: white;
+    padding: 10px;
+    border-radius: 8px;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .dateGroup {
+    flex: 1 1 45%;
+  }
+
+  .dateInput {
+    max-width: none;
+    width: 100%;
+    padding: 6px;
+    font-size: 0.85rem;
+  }
+
+  .checkboxContainer {
+    padding: 6px 10px;
+    font-size: 0.85rem;
+  }
+
+  .badge {
+    font-size: 0.65rem;
+    padding: 2px 5px;
+    display: inline-block;
+    margin-top: 3px;
+    font-weight: 600;
+  }
+
+  .actionBtn {
+    margin-right: 4px;
+  }
+
+  .cellAcciones {
+    white-space: normal;
+  }
+
+  .cellAcciones button {
+    margin-right: 2px !important;
+    padding: 4px;
   }
 }

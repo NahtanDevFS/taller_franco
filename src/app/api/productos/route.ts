@@ -1,13 +1,10 @@
 import { NextResponse } from "next/server";
 import { respuestaError } from "@/lib/api/errores";
 import { pool } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { usuarioSesion } from "@/lib/api/sesion";
 
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { searchParams } = new URL(request.url);
@@ -38,8 +35,8 @@ export async function GET(request: Request) {
   const offset = (page - 1) * limit;
 
   try {
-    let whereConditions = [];
-    let queryParams = [];
+    const whereConditions = [];
+    const queryParams = [];
 
     if (search) {
       whereConditions.push(
@@ -78,6 +75,7 @@ export async function GET(request: Request) {
       p.requiere_serial, 
       p.tiene_garantia, 
       p.atributos,
+      p.precio_actualizado_at,
       
       p.permite_fraccion as es_liquido,
       p.requiere_serial as es_bateria,
@@ -228,10 +226,7 @@ interface ProductBody {
 }
 
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -295,7 +290,7 @@ function normalizeProductInput(body: ProductBody) {
   const tiene_garantia = body.tiene_garantia ?? body.es_bateria ?? false;
   const requiere_serial = body.requiere_serial ?? false;
 
-  let atributos = body.atributos || {};
+  const atributos = body.atributos || {};
 
   if (!body.atributos) {
     if (body.capacidad)

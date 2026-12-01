@@ -32,6 +32,10 @@ export default function SerialesPage() {
   const [seriales, setSeriales] = useState<any[]>([]);
   const [search, setSearch] = useState("");
   const [filterState, setFilterState] = useState<FilterType>("todos");
+  const [filterProducto, setFilterProducto] = useState("");
+  const [tipos, setTipos] = useState<
+    { id: number; nombre: string; disponibles: number; total: number }[]
+  >([]);
   const [loading, setLoading] = useState(true);
 
   const [showModal, setShowModal] = useState(false);
@@ -41,9 +45,12 @@ export default function SerialesPage() {
   const fetchSeriales = async () => {
     setLoading(true);
     try {
-      const res = await fetch(
-        `/api/seriales?q=${search}&estado=${filterState}`
-      );
+      const params = new URLSearchParams({
+        q: search,
+        estado: filterState,
+        producto: filterProducto,
+      });
+      const res = await fetch(`/api/seriales?${params}`);
       const data = await res.json();
       if (Array.isArray(data)) setSeriales(data);
     } catch (error) {
@@ -58,7 +65,16 @@ export default function SerialesPage() {
       fetchSeriales();
     }, 300);
     return () => clearTimeout(timer);
-  }, [search, filterState]);
+  }, [search, filterState, filterProducto]);
+
+  // tipos de batería para el filtro: al abrir y después de cada cambio (conteos de disponibles)
+  const [recargaTipos, setRecargaTipos] = useState(0);
+  useEffect(() => {
+    fetch("/api/seriales/productos")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => Array.isArray(d) && setTipos(d))
+      .catch(() => {});
+  }, [recargaTipos]);
 
   const handleDelete = async (id: number) => {
     if (!confirm("¿Eliminar este serial del sistema? (Borrado lógico)")) return;
@@ -71,6 +87,7 @@ export default function SerialesPage() {
       if (res.ok) {
         toast.success("Serial eliminado correctamente");
         fetchSeriales();
+        setRecargaTipos((n) => n + 1);
       } else throw new Error();
     } catch {
       toast.error("Error al eliminar");
@@ -116,6 +133,7 @@ export default function SerialesPage() {
             new Date(data.fecha_fin).toLocaleDateString()
         );
         fetchSeriales();
+        setRecargaTipos((n) => n + 1);
         setShowModal(false);
         setSelectedSerial(null);
       } else {
@@ -214,6 +232,7 @@ export default function SerialesPage() {
         <BatchUpload
           onSuccess={() => {
             fetchSeriales();
+            setRecargaTipos((n) => n + 1);
             setShowUpload(false);
           }}
         />
@@ -231,7 +250,20 @@ export default function SerialesPage() {
           />
         </div>
 
-        <div style={{ display: "flex", gap: "0.5rem" }}>
+        <div className={styles.filtros}>
+          <select
+            className={styles.selectTipo}
+            value={filterProducto}
+            onChange={(e) => setFilterProducto(e.target.value)}
+            aria-label="Tipo de batería"
+          >
+            <option value="">Todos los tipos</option>
+            {tipos.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.nombre} ({t.disponibles} disp.)
+              </option>
+            ))}
+          </select>
           {(["todos", "disponible", "vendido"] as FilterType[]).map((f) => (
             <button
               key={f}
@@ -260,15 +292,15 @@ export default function SerialesPage() {
               <th>Serial Único</th>
               <th>Producto</th>
               <th>Estado</th>
-              <th>Ingreso</th>
-              <th>Vendido A</th>
-              <th>
+              <th className="ocultarMovil">Ingreso</th>
+              <th className="ocultarMovil">Vendido A</th>
+              <th className="ocultarMovil">
                 <div>Inicio garantía</div> <div>dd/mm/yyyy</div>
               </th>
               <th>
-                <div>Fin garantía</div> <div>dd/mm/yyyy</div>
+                <div>Fin garantía</div>
               </th>
-              <th>Acciones</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -304,6 +336,14 @@ export default function SerialesPage() {
                     <div style={{ fontSize: "0.75rem", color: "#64748b" }}>
                       {item.codigo_barras}
                     </div>
+                    {item.estado === "vendido" && item.cliente_nombre && (
+                      <div
+                        className="soloMovil"
+                        style={{ fontSize: "0.72rem", color: "#64748b" }}
+                      >
+                        → {item.cliente_nombre}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <span
@@ -316,10 +356,10 @@ export default function SerialesPage() {
                       {item.estado}
                     </span>
                   </td>
-                  <td style={{ whiteSpace: "nowrap" }}>
+                  <td style={{ whiteSpace: "nowrap" }} className="ocultarMovil">
                     {new Date(item.fecha_ingreso).toLocaleDateString()}
                   </td>
-                  <td>
+                  <td className="ocultarMovil">
                     {item.estado === "vendido" && item.cliente_nombre ? (
                       <div
                         style={{
@@ -356,7 +396,7 @@ export default function SerialesPage() {
                     )}
                   </td>
 
-                  <td>
+                  <td className="ocultarMovil">
                     {item.fecha_inicio_garantia ? (
                       <span className={styles.dateText}>
                         {formatDateUTC(item.fecha_inicio_garantia)}

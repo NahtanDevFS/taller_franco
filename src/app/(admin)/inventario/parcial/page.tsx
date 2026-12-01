@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import styles from "./parcial.module.css";
 import { Toaster, toast } from "sonner";
 import { Trash2, PackageOpen } from "lucide-react";
+import { formatUnit } from "@/lib/utils";
 
 export default function InventarioParcialPage() {
   const [items, setItems] = useState<any[]>([]);
@@ -75,11 +76,11 @@ export default function InventarioParcialPage() {
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>Cód. Ref</th>
-              <th>Producto Original</th>
+              <th className="ocultarMovil">Cód. Ref</th>
+              <th>Producto</th>
               <th>Restante</th>
-              <th>Fecha Apertura</th>
-              <th style={{ textAlign: "center" }}>Acciones</th>
+              <th>Abierto</th>
+              <th></th>
             </tr>
           </thead>
           <tbody>
@@ -92,7 +93,10 @@ export default function InventarioParcialPage() {
             ) : items.length > 0 ? (
               items.map((item) => (
                 <tr key={item.id}>
-                  <td style={{ fontFamily: "monospace", fontSize: "0.9rem" }}>
+                  <td
+                    className="ocultarMovil"
+                    style={{ fontFamily: "monospace", fontSize: "0.9rem" }}
+                  >
                     {item.codigo_referencia}
                   </td>
                   <td>
@@ -104,8 +108,8 @@ export default function InventarioParcialPage() {
                   </td>
                   <td>
                     <span className={styles.badge}>
-                      {parseFloat(item.cantidad_restante).toFixed(4)}{" "}
-                      {item.unidad_medida}
+                      {Number(parseFloat(item.cantidad_restante).toFixed(2))}{" "}
+                      {formatUnit(item.unidad_medida)}
                     </span>
                   </td>
                   <td>{new Date(item.created_at).toLocaleDateString()}</td>

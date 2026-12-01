@@ -43,6 +43,10 @@
   }
 
   .contentBody {
-    padding: 15px;
+    padding: 10px;
+  }
+
+  .mobileHeader {
+    padding: 10px 12px;
   }
 }

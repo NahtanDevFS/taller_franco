@@ -7,14 +7,11 @@ import {
   ErrorVenta,
   esEstadoEditable,
 } from "@/lib/ventas/inventario";
-import { createClient } from "@/lib/supabase/server";
+import { usuarioSesion } from "@/lib/api/sesion";
 
 //GET para el historial de ventas paginado
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -27,8 +24,8 @@ export async function GET(request: Request) {
   const showAnuladas = searchParams.get("showAnuladas") === "true";
 
   try {
-    let filterConditions = [];
-    let filterParams = [];
+    const filterConditions = [];
+    const filterParams = [];
     let pCount = 1;
 
     if (!showAnuladas) {
@@ -86,10 +83,7 @@ export async function GET(request: Request) {
 
 //POST para registrar una nueva venta
 export async function POST(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 

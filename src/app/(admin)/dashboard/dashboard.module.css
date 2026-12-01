@@ -382,7 +382,7 @@
 @media (max-width: 768px) {
   .chartCard {
     height: auto !important;
-    min-height: 400px;
+    min-height: 280px;
   }
 }
 
@@ -422,45 +422,38 @@
     justify-content: space-between;
   }
 
-  .kpiGrid {
-    display: flex;
-    overflow-x: auto;
-    gap: 15px;
-    padding-bottom: 10px;
-
-    scroll-snap-type: x mandatory;
-
-    scrollbar-width: none;
-  }
-
-  .kpiGrid::-webkit-scrollbar {
-    display: none;
+  /* tarjetas en 2 columnas: se ven todas sin deslizar */
+  .kpiGrid,
+  .financialGrid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 16px;
   }
 
   .kpiCard {
-    min-width: 85%;
-    flex-shrink: 0;
-    scroll-snap-align: center;
-    margin-bottom: 0;
+    padding: 10px;
+    gap: 8px;
+    flex-direction: column;
+    align-items: flex-start;
   }
 
-  .financialGrid {
-    display: flex;
-    overflow-x: auto;
-    gap: 15px;
-    padding-bottom: 10px;
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
+  .kpiIconWrapper {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
   }
 
-  .financialGrid::-webkit-scrollbar {
-    display: none;
+  .kpiIconWrapper svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .kpiTitle {
+    font-size: 0.75rem;
   }
 
   .financialCard {
-    min-width: 85%;
-    flex-shrink: 0;
-    scroll-snap-align: center;
-    margin-bottom: 0;
+    padding: 10px;
   }
 }

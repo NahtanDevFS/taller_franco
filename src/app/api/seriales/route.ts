@@ -2,14 +2,11 @@ import { NextResponse } from "next/server";
 import { ErrorNegocio, respuestaError } from "@/lib/api/errores";
 import { sumarMeses } from "@/lib/utils";
 import { pool } from "@/lib/db";
-import { createClient } from "@/lib/supabase/server";
+import { usuarioSesion } from "@/lib/api/sesion";
 
 //GET para listar seriales con datos de venta
 export async function GET(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -17,6 +14,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const search = searchParams.get("q") || "";
   const estadoFilter = searchParams.get("estado") || "todos";
+  const productoFilter = searchParams.get("producto") || "";
 
   try {
     const conditions = [`es.activo = true`];
@@ -34,6 +32,15 @@ export async function GET(request: Request) {
       paramIndex++;
     }
 
+    if (productoFilter) {
+      if (!/^\d+$/.test(productoFilter)) {
+        throw new ErrorNegocio("Producto inválido", 400);
+      }
+      conditions.push(`es.producto_id = $${paramIndex}`);
+      params.push(productoFilter);
+      paramIndex++;
+    }
+
     if (estadoFilter !== "todos") {
       conditions.push(`es.estado = $${paramIndex}`);
       params.push(estadoFilter);
@@ -48,6 +55,7 @@ export async function GET(request: Request) {
         es.fecha_ingreso,
         es.fecha_inicio_garantia,
         es.fecha_fin_garantia,
+        es.producto_id,
         p.nombre as producto_nombre, 
         p.codigo_barras,
         v.cliente as cliente_nombre,
@@ -57,7 +65,7 @@ export async function GET(request: Request) {
       LEFT JOIN ventas v ON es.venta_id = v.id
       WHERE ${conditions.join(" AND ")}
       ORDER BY es.fecha_ingreso DESC
-      LIMIT 50
+      LIMIT ${productoFilter ? 500 : 50}
     `;
 
     const res = await pool.query(sql, params);
@@ -69,10 +77,7 @@ export async function GET(request: Request) {
 
 //PATCH para acciones de modificación (eliminar o dar de baja)
 export async function PATCH(request: Request) {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await usuarioSesion();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

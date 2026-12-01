@@ -10,7 +10,7 @@ Todas las pruebas se hacen en **desarrollo** (Supabase local), nunca en producci
 4. Entrar a http://localhost:3000 con tu usuario de siempre (está copiado en local).
 5. Para revisar datos: **Supabase Studio** → http://127.0.0.1:54323 → *SQL Editor*.
 
-**Prueba automática de todo:** `npm test` → deben pasar **160 tests**.
+**Prueba automática de todo:** `npm test` → deben pasar **180 tests**.
 
 > Las pruebas manuales modifican la base de desarrollo. Para volver a la copia de producción:
 > `npx supabase db reset` y luego
@@ -181,3 +181,64 @@ Con sesión: `http://localhost:3000/api/taller?q=PLACA_DE_UN_VEHICULO_DADO_DE_BA
 
 ### B24 — Registro público (en producción)
 En el dashboard de Supabase de producción: *Authentication → Sign In / Providers* → **Allow new users to sign up = off**. Para comprobarlo, intenta registrar un correo nuevo desde el endpoint de signup: debe responder *"Signups not allowed for this instance"*.
+
+---
+
+## Mejoras (2026-11-30)
+
+### Restock rápido desde Productos
+1. *Productos* → en la fila de un producto normal pulsa el ícono verde 📦+ (*Restock*).
+2. Escribe cuántas unidades llegaron (o usa +1/+5/+10/+12) → muestra *"Quedará en N"* → **Guardar** (o Enter).
+   - ✅ Toast *"Producto: stock X → Y"* y la tabla se actualiza.
+3. Pestaña **Corregir total**: escribe el conteo real (puede ser menor) → muestra la diferencia en rojo/verde.
+4. ✅ Baterías (serial), envases *[ABIERTO]* y servicios no tienen el botón.
+5. Aceites: la cantidad es en **envases cerrados**.
+
+### Editar producto ya no pisa el stock
+1. Abre *Editar* de un producto → el campo *Stock* se puede cambiar; debajo hay una nota que recomienda el botón de restock.
+2. Con la edición abierta, vende 1 unidad de ese producto en otra pestaña, vuelve y guarda un cambio de **precio** sin tocar el stock.
+   - ✅ El stock queda con la unidad descontada (antes volvía al valor que tenía el formulario).
+3. Edita de nuevo y cambia el stock a mano (p. ej. a 20) → guarda.
+   - ✅ El stock queda exactamente en 20 (si lo cambias, se guarda tal cual).
+
+### Diseño en teléfono
+Abre la app en el teléfono (o en el navegador con ancho < 768 px):
+- Letra general ~12% más chica, títulos más pequeños y sin doble margen.
+- *Productos*: columnas Nombre / Stock / Precio / acciones; código, categoría y marca van en gris bajo el nombre. Filtros en 2 columnas.
+- *Ventas*: la fecha va bajo el número y el estado bajo el total; se ven las acciones sin desplazar.
+- *Seriales*: se ocultan ingreso, vendido a e inicio de garantía (el cliente aparece bajo el producto).
+- *Dashboard*: tarjetas en cuadrícula de 2 columnas (antes había que deslizar una por una).
+- *Envases abiertos*: sin código de referencia, cantidades como "1.5 Lts".
+- En computadora todo se ve igual que antes.
+
+## Mejoras (2026-12-01)
+
+### Vendido por producto
+1. Menú lateral → *Vendido por producto* (o en el Dashboard, tarjeta *Más vendidos* → *Ver todos →*).
+2. Elige un periodo: *Hoy*, *Este mes*, *Mes pasado*, *Este año*, *Desde el principio*, o fechas a mano en *Desde/Hasta*.
+   - ✅ Cada producto muestra cantidad vendida, número de ventas, ingresos y última venta (en teléfono, ventas va bajo la cantidad).
+   - ✅ Los aceites muestran litros y su equivalente en envases (p. ej. "20 Lts · 4 envases").
+3. Escribe en el buscador (p. ej. "bateria", sin tilde) → filtra por nombre, código, categoría o marca; los totales de arriba se recalculan.
+4. Pulsa el encabezado *Cantidad*, *Ventas*, *Ingresos* o *Producto* para ordenar.
+5. Anula una venta de prueba → ✅ deja de contar. Las ventas pendientes (fiadas) sí cuentan.
+
+### ESLint
+- `npm run lint` vuelve a funcionar (0 errores; quedan avisos de `any` que no bloquean).
+
+### Fecha del último cambio de precio
+> Requiere la migración `historial_precios` (en producción, aplicarla antes de desplegar).
+1. *Editar* un producto → bajo *Precio venta* dice *"Último cambio de precio: sin registro"* (los cambios anteriores a esta versión no se conocen).
+2. Cambia el precio y guarda → vuelve a abrirlo.
+   - ✅ Muestra la fecha y hora del cambio, y *Historial de precios (1)* con "Q antes → Q después".
+   - ✅ En la lista de *Productos* aparece "act. dd/mm/aa" bajo el precio.
+3. Vende ese producto o haz restock → ✅ la fecha del precio **no** cambia.
+4. Cambia solo el costo → ✅ aparece en el historial, pero la fecha de precio no cambia.
+
+### Filtro por tipo de batería (Seriales)
+1. *Productos seriales* → selector *Todos los tipos* → elige una batería.
+   - ✅ Cada opción dice cuántas hay disponibles, p. ej. *"Batería 24R-530 (6 disp.)"*.
+   - ✅ La tabla muestra solo esa batería; se combina con *Disponible/Vendido* y con el buscador.
+
+### Velocidad
+- Cada llamada a la API valida la sesión con Supabase **una vez** (antes eran dos); las imágenes ya no pasan por la validación de sesión.
+- Prueba de seguridad: sin iniciar sesión, una llamada a `/api/marcas` con el encabezado `x-taller-usuario-id` inventado → ✅ responde 401.
