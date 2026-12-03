@@ -19,7 +19,7 @@ export async function GET() {
       FROM productos p
       LEFT JOIN existencias_serializadas es
         ON es.producto_id = p.id AND es.activo = true
-      WHERE p.requiere_serial = true
+      WHERE p.requiere_serial = true AND p.archivado_at IS NULL
       GROUP BY p.id, p.nombre
       ORDER BY p.nombre
     `);

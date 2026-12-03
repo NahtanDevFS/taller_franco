@@ -174,7 +174,7 @@ Por cada ítem:
 | Ruta | Métodos | Uso |
 |---|---|---|
 | `/api/productos` | GET (paginado 20, `q`, `cat`, `marca`, `lowStock`, `type=all_batteries`), POST | Lista unifica catálogo + envases abiertos (`origen: 'catalogo' \| 'parcial'`, `uid` único) |
-| `/api/productos/[id]` | GET (incluye `precio_actualizado_at` e `historial_precios`), PUT, DELETE (409 si tiene ventas) | CRUD (PUT solo modifica `stock` si el body lo trae; el formulario lo omite si no se cambió); crea marca/categoría nueva al vuelo (`nueva_marca_nombre`, `nueva_categoria_nombre`) |
+| `/api/productos/[id]` | GET (incluye `precio_actualizado_at` e `historial_precios`), PUT, DELETE (409 con `puede_archivar` y `stock` si tiene ventas), PATCH `{archivado}` (archivar/restaurar; solo tipo `producto`) | CRUD (PUT solo modifica `stock` si el body lo trae; el formulario lo omite si no se cambió); crea marca/categoría nueva al vuelo (`nueva_marca_nombre`, `nueva_categoria_nombre`) |
 | `/api/productos/[id]/stock` | POST `{modo, cantidad}` (modo: `sumar` o `fijar`) | Restock rápido; entero, bloquea la fila (`FOR UPDATE`); no aplica a serializados ni servicios |
 | `/api/productos/buscar-codigo` | GET | Serial o código de barras |
 | `/api/marcas`, `/api/categorias` | GET | Catálogos |

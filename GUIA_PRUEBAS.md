@@ -10,7 +10,7 @@ Todas las pruebas se hacen en **desarrollo** (Supabase local), nunca en producci
 4. Entrar a http://localhost:3000 con tu usuario de siempre (está copiado en local).
 5. Para revisar datos: **Supabase Studio** → http://127.0.0.1:54323 → *SQL Editor*.
 
-**Prueba automática de todo:** `npm test` → deben pasar **180 tests**.
+**Prueba automática de todo:** `npm test` → deben pasar **186 tests**.
 
 > Las pruebas manuales modifican la base de desarrollo. Para volver a la copia de producción:
 > `npx supabase db reset` y luego
@@ -238,6 +238,17 @@ Abre la app en el teléfono (o en el navegador con ancho < 768 px):
 1. *Productos seriales* → selector *Todos los tipos* → elige una batería.
    - ✅ Cada opción dice cuántas hay disponibles, p. ej. *"Batería 24R-530 (6 disp.)"*.
    - ✅ La tabla muestra solo esa batería; se combina con *Disponible/Vendido* y con el buscador.
+
+### Archivar productos con ventas
+> Requiere la migración `productos_archivados` (en producción, aplicarla antes de desplegar).
+1. *Productos* → 🗑 en un producto **sin ventas** → se elimina como antes.
+2. 🗑 en un producto **con ventas** → tras confirmar, pregunta si archivarlo (si le queda stock, avisa cuántas unidades).
+   - ✅ Al aceptar desaparece de la lista; no aparece al buscarlo en el POS ni al escanear su código.
+   - ✅ Sale de *Bajo stock*, *Sin movimiento*, valor del inventario y conteo de productos del Dashboard.
+   - ✅ Sus ventas siguen en el historial y en *Vendido por producto* (con la marca "archivado").
+3. Marca *Ver archivados* → aparece con "Archivado el dd/mm/aa" y el botón ↺ *Restaurar* → vuelve a la lista normal.
+4. Restock o carga de seriales de un archivado → ✅ error "restáuralo antes…".
+5. Las filas **[ABIERTO]** ya no tienen botón de eliminar (borraban el producto original).
 
 ### Velocidad
 - Cada llamada a la API valida la sesión con Supabase **una vez** (antes eran dos); las imágenes ya no pasan por la validación de sesión.

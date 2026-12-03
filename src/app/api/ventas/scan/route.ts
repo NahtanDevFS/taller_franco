@@ -33,6 +33,7 @@ export async function GET(request: Request) {
       WHERE es.serial = $1 
       AND es.estado = 'disponible'
       AND es.activo = true
+      AND p.archivado_at IS NULL
     `;
     const serialRes = await pool.query(serialQuery, [cleanCode]);
 
@@ -56,6 +57,7 @@ export async function GET(request: Request) {
       SELECT id, nombre, precio, codigo_barras, requiere_serial, stock, permite_fraccion
       FROM productos 
       WHERE codigo_barras = $1
+        AND archivado_at IS NULL
     `;
     const productRes = await pool.query(productQuery, [cleanCode]);
 

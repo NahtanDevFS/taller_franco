@@ -16,7 +16,8 @@ export async function GET(request: Request) {
             p.id, p.nombre, p.precio, 
             (SELECT COUNT(*)::int FROM existencias_serializadas es WHERE es.producto_id = p.id AND es.estado = 'disponible' AND es.activo = true) as stock
         FROM productos p 
-        WHERE requiere_serial = true OR tiene_garantia = true 
+        WHERE (requiere_serial = true OR tiene_garantia = true)
+          AND p.archivado_at IS NULL
         ORDER BY p.nombre ASC
       `;
       const res = await pool.query(sql);
@@ -31,6 +32,14 @@ export async function GET(request: Request) {
   const categoriaId = searchParams.get("cat") || "";
   const marcaId = searchParams.get("marca") || "";
   const lowStock = searchParams.get("lowStock") === "true";
+  // archivados=true lista SOLO los archivados (para restaurarlos); por defecto se ocultan
+  const archivados = searchParams.get("archivados") === "true";
+  const filtroArchivado = archivados
+    ? "AND p.archivado_at IS NOT NULL"
+    : "AND p.archivado_at IS NULL";
+  // los envases abiertos son mercadería física: se listan aunque el producto esté archivado,
+  // pero no en la vista de archivados
+  const filtroParciales = archivados ? "AND false" : "";
   const limit = 20;
   const offset = (page - 1) * limit;
 
@@ -76,6 +85,7 @@ export async function GET(request: Request) {
       p.tiene_garantia, 
       p.atributos,
       p.precio_actualizado_at,
+      p.archivado_at,
       
       p.permite_fraccion as es_liquido,
       p.requiere_serial as es_bateria,
@@ -121,7 +131,7 @@ export async function GET(request: Request) {
         FROM productos p
         LEFT JOIN marcas m ON p.marca_id = m.id
         LEFT JOIN categorias c ON p.categoria_id = c.id
-        WHERE p.tipo = 'producto' 
+        WHERE p.tipo = 'producto' ${filtroArchivado}
         ${whereProducts}
 
         UNION ALL
@@ -140,7 +150,7 @@ export async function GET(request: Request) {
         JOIN productos p ON ip.producto_id = p.id
         LEFT JOIN marcas m ON p.marca_id = m.id
         LEFT JOIN categorias c ON p.categoria_id = c.id
-        WHERE ip.activo = true 
+        WHERE ip.activo = true ${filtroParciales}
         AND ip.cantidad_restante > 0
         ${wherePartials}
       ) AS unificados
@@ -168,11 +178,11 @@ export async function GET(request: Request) {
 
     const countSql = `
       SELECT COUNT(*) as total FROM (
-        SELECT p.id FROM productos p WHERE p.tipo = 'producto' ${countWhereProd} ${lowStockCondProd}
+        SELECT p.id FROM productos p WHERE p.tipo = 'producto' ${filtroArchivado} ${countWhereProd} ${lowStockCondProd}
         UNION ALL
         SELECT ip.id FROM inventario_parcial ip 
         JOIN productos p ON ip.producto_id = p.id 
-        WHERE ip.activo = true AND ip.cantidad_restante > 0 ${countWherePart} ${lowStockCondPart}
+        WHERE ip.activo = true AND ip.cantidad_restante > 0 ${filtroParciales} ${countWherePart} ${lowStockCondPart}
       ) as total_rows
     `;
 

@@ -12,6 +12,7 @@ interface Fila {
   codigo_barras: string | null;
   tipo: string;
   permite_fraccion: boolean;
+  archivado: boolean;
   categoria: string | null;
   marca: string | null;
   unidad_medida: string;
@@ -261,7 +262,12 @@ export default function VendidosPorProductoPage() {
             ) : (
               visibles.map((f) => {
                 const c = cantidadTexto(f);
-                const sub = [f.codigo_barras, f.categoria, f.marca]
+                const sub = [
+                  f.archivado ? "archivado" : null,
+                  f.codigo_barras,
+                  f.categoria,
+                  f.marca,
+                ]
                   .filter(Boolean)
                   .join(" · ");
                 return (

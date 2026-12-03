@@ -16,7 +16,8 @@ export class ErrorNegocio extends Error {
 //mensajes legibles para restricciones conocidas de la base de datos
 const MENSAJES_CONSTRAINT: Record<string, string> = {
   vehiculos_placa_key: "Ya existe un vehículo con esa placa",
-  productos_codigo_barras_key: "Ya existe un producto con ese código de barras",
+  productos_codigo_barras_key:
+    "Ya existe un producto con ese código de barras (revisa también en Productos → Ver archivados)",
   existencias_serializadas_serial_key: "Ese número de serie ya está registrado",
   productos_stock_no_negativo: "Stock insuficiente: el inventario no puede quedar negativo",
   inventario_parcial_cantidad_no_negativa: "El producto abierto no tiene suficiente cantidad",

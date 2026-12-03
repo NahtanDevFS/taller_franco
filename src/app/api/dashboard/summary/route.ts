@@ -69,11 +69,11 @@ export async function GET(request: Request) {
         )
       ), 0) as total 
       FROM productos p
-      WHERE p.tipo = 'producto'
+      WHERE p.tipo = 'producto' AND p.archivado_at IS NULL
     `;
 
     const countProductosQuery = `
-      SELECT COUNT(*) as total FROM productos WHERE tipo = 'producto'
+      SELECT COUNT(*) as total FROM productos WHERE tipo = 'producto' AND archivado_at IS NULL
     `;
 
     const ventasPorCategoriaQuery = `
@@ -101,7 +101,7 @@ export async function GET(request: Request) {
             ELSE p.stock 
           END as stock_actual
         FROM productos p
-        WHERE p.tipo = 'producto'
+        WHERE p.tipo = 'producto' AND p.archivado_at IS NULL
       )
       SELECT src.id, src.nombre, src.stock_actual as stock, src.stock_minimo, m.nombre as marca
       FROM stock_real_calc src
@@ -139,7 +139,7 @@ export async function GET(request: Request) {
       LEFT JOIN detalle_ventas dv ON p.id = dv.producto_id
       LEFT JOIN ventas v ON dv.venta_id = v.id
       LEFT JOIN marcas m ON p.marca_id = m.id
-      WHERE p.stock > 0 AND p.tipo = 'producto'
+      WHERE p.stock > 0 AND p.tipo = 'producto' AND p.archivado_at IS NULL
       GROUP BY p.id, p.nombre, p.stock, m.nombre
       HAVING MAX(v.fecha_venta) < NOW() - INTERVAL '90 days' OR MAX(v.fecha_venta) IS NULL
       ORDER BY ultima_venta ASC NULLS FIRST

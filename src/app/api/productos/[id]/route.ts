@@ -19,8 +19,8 @@ export async function GET(request: Request, { params }: { params: Params }) {
         id, codigo_barras, nombre, descripcion, precio, costo, stock, stock_minimo,
         categoria_id, marca_id, url_imagen, tipo, created_at, updated_at,
         permite_fraccion, requiere_serial, tiene_garantia, atributos,
-        precio_actualizado_at,
-        
+        precio_actualizado_at, archivado_at,
+
         permite_fraccion as es_liquido,
         tiene_garantia as es_bateria,
         COALESCE((atributos->>'capacidad')::numeric, 1) as capacidad,
@@ -191,8 +191,8 @@ export async function DELETE(request: Request, { params }: { params: Params }) {
   if (!user)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  const { id } = await params;
   try {
-    const { id } = await params;
     //si el producto ya tiene ventas asociadas, esto fallará por la foreign key, para mantener la integridad de los datos históricos
     await pool.query("DELETE FROM productos WHERE id = $1", [id]);
 
@@ -200,14 +200,58 @@ export async function DELETE(request: Request, { params }: { params: Params }) {
   } catch (error: any) {
     //código 23503 es violación de Foreign Key en postgres (tiene ventas)
     if (error.code === "23503") {
+      // el front ofrece archivarlo; le pasamos el stock para avisar si aún queda mercadería
+      const info = await pool
+        .query(
+          `SELECT CASE WHEN p.requiere_serial THEN (
+                    SELECT COUNT(*)::int FROM existencias_serializadas es
+                    WHERE es.producto_id = p.id AND es.estado = 'disponible' AND es.activo = true)
+                  ELSE p.stock END AS stock
+           FROM productos p WHERE p.id = $1`,
+          [id]
+        )
+        .catch(() => ({ rows: [] as { stock: number }[] }));
       return NextResponse.json(
         {
           error:
             "No se puede eliminar: Este producto ya tiene historial de ventas",
+          tiene_ventas: true,
+          puede_archivar: true,
+          stock: info.rows[0] ? Number(info.rows[0].stock) : 0,
         },
         { status: 409 } //este status corresponde a un conflicto
       );
     }
+    return respuestaError(error, "/api/productos/[id]");
+  }
+}
+
+//PATCH: archivar o restaurar  { archivado: true | false }
+export async function PATCH(request: Request, { params }: { params: Params }) {
+  const user = await usuarioSesion();
+  if (!user)
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  try {
+    const { id } = await params;
+    const body = await request.json().catch(() => ({}));
+    if (typeof body.archivado !== "boolean") {
+      throw new ErrorNegocio("Indica archivado: true o false", 400);
+    }
+
+    // solo productos del catálogo: los genéricos (servicio / repuesto externo) los usa el POS
+    const res = await pool.query(
+      `UPDATE productos
+       SET archivado_at = CASE WHEN $2::boolean THEN COALESCE(archivado_at, now()) ELSE NULL END
+       WHERE id = $1 AND tipo = 'producto'
+       RETURNING id, nombre, archivado_at`,
+      [id, body.archivado]
+    );
+    if (res.rowCount === 0) {
+      throw new ErrorNegocio("Producto no encontrado", 404);
+    }
+    return NextResponse.json(res.rows[0]);
+  } catch (error: any) {
     return respuestaError(error, "/api/productos/[id]");
   }
 }

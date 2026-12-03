@@ -35,7 +35,9 @@ Revisión del 2026-11-19; correcciones del 2026-11-24. Cómo probar cada correcc
 
 Aplicado el 2026-11-25: migración `stock_no_negativo`, script B23 (38 líneas) y registro público desactivado (B24).
 
-**Pendiente:** migración [`20261201000000_historial_precios.sql`](supabase/migrations/20261201000000_historial_precios.sql) (fecha de último cambio de precio + historial de precios/costos). Solo agrega una columna, una tabla y dos triggers; no modifica datos. **Hay que aplicarla antes de desplegar el código nuevo**: las APIs de productos ya leen `precio_actualizado_at` y `historial_precios`.
+**Pendiente:** migración [`20261203000000_productos_archivados.sql`](supabase/migrations/20261203000000_productos_archivados.sql) (columna `archivado_at` + índice; no modifica datos). **Aplicarla antes de desplegar**: casi todas las APIs de productos filtran por `archivado_at`.
+
+**Aplicada (2026-12):** migración [`20261201000000_historial_precios.sql`](supabase/migrations/20261201000000_historial_precios.sql) (fecha de último cambio de precio + historial de precios/costos). Solo agrega una columna, una tabla y dos triggers; no modifica datos. **Hay que aplicarla antes de desplegar el código nuevo**: las APIs de productos ya leen `precio_actualizado_at` y `historial_precios`.
 
 ## Pendiente en producción (histórico)
 

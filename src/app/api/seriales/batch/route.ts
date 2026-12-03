@@ -35,12 +35,17 @@ export async function POST(request: Request) {
     await client.query("BEGIN");
 
     const prodCheck = await client.query(
-      "SELECT id, nombre, requiere_serial FROM productos WHERE id = $1",
+      "SELECT id, nombre, requiere_serial, archivado_at FROM productos WHERE id = $1",
       [producto_id]
     );
 
     if (prodCheck.rows.length === 0) {
       throw new ErrorNegocio("El producto seleccionado no existe", 404);
+    }
+    if (prodCheck.rows[0].archivado_at) {
+      throw new ErrorNegocio(
+        "El producto está archivado: restáuralo antes de ingresar seriales"
+      );
     }
     if (!prodCheck.rows[0].requiere_serial) {
       throw new ErrorNegocio(

@@ -11,6 +11,8 @@ import {
   AlertTriangle,
   Info,
   PackagePlus,
+  Archive,
+  RotateCcw,
 } from "lucide-react";
 import Link from "next/link";
 import RestockModal, {
@@ -30,6 +32,7 @@ export default function ProductosPage() {
 
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [restock, setRestock] = useState<ProductoRestock | null>(null);
+  const [verArchivados, setVerArchivados] = useState(false);
 
   const fetchProductos = useCallback(async () => {
     const params = new URLSearchParams({
@@ -38,6 +41,7 @@ export default function ProductosPage() {
       cat: filterCategoria,
       marca: filterMarca,
       lowStock: lowStockOnly.toString(),
+      archivados: verArchivados.toString(),
     });
     const res = await fetch(`/api/productos?${params}`);
     const data = await res.json();
@@ -45,7 +49,7 @@ export default function ProductosPage() {
       setProductos(data.data);
       setTotalPages(data.totalPages);
     }
-  }, [page, searchTerm, filterCategoria, filterMarca, lowStockOnly]);
+  }, [page, searchTerm, filterCategoria, filterMarca, lowStockOnly, verArchivados]);
 
   useEffect(() => {
     const fetchMetadata = async () => {
@@ -70,23 +74,54 @@ export default function ProductosPage() {
     return () => clearTimeout(timer);
   }, [fetchProductos]);
 
-  const handleDelete = async (id: number) => {
-    if (!confirm("¿Eliminar este producto?")) return;
-
-    toast.promise(
-      fetch(`/api/productos/${id}`, { method: "DELETE" }).then(async (res) => {
-        if (!res.ok) {
-          const data = await res.json().catch(() => ({}));
-          throw new Error(data.error || "Error al eliminar");
-        }
-        fetchProductos();
-      }),
-      {
-        loading: "Eliminando...",
-        success: "Producto eliminado",
-        error: (err) => err.message,
-      },
+  const cambiarArchivado = async (p: any, archivado: boolean) => {
+    const res = await fetch(`/api/productos/${p.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ archivado }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      toast.error(data.error || "No se pudo completar");
+      return;
+    }
+    toast.success(
+      archivado
+        ? `${p.nombre} archivado. Puedes verlo en "Ver archivados".`
+        : `${p.nombre} restaurado`,
     );
+    fetchProductos();
+  };
+
+  // si tiene ventas no se puede borrar: se ofrece archivarlo
+  const handleDelete = async (p: any) => {
+    if (!confirm(`¿Eliminar "${p.nombre}"?`)) return;
+
+    const res = await fetch(`/api/productos/${p.id}`, { method: "DELETE" });
+    if (res.ok) {
+      toast.success("Producto eliminado");
+      fetchProductos();
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 409 && data.puede_archivar) {
+      const stock = Number(data.stock) || 0;
+      const aviso =
+        stock > 0
+          ? `\n\nOjo: le quedan ${stock} unidad(es) en inventario; dejarán de contarse en el valor del inventario.`
+          : "";
+      if (
+        confirm(
+          `"${p.nombre}" tiene ventas, así que no se puede borrar.\n\n` +
+            `¿Archivarlo? Dejará de aparecer en Productos y en el POS, pero sus ventas y reportes se conservan. ` +
+            `Puedes restaurarlo cuando quieras.${aviso}`,
+        )
+      ) {
+        await cambiarArchivado(p, true);
+      }
+      return;
+    }
+    toast.error(data.error || "Error al eliminar");
   };
 
   const clearFilters = () => {
@@ -125,7 +160,9 @@ export default function ProductosPage() {
       )}
 
       <div className={styles.header}>
-        <h1 className={styles.title}>Inventario</h1>
+        <h1 className={styles.title}>
+          {verArchivados ? "Productos archivados" : "Inventario"}
+        </h1>
 
         <Link href="/productos/nuevo">
           <button className={styles.btnPrimary}>+ Nuevo Producto</button>
@@ -204,6 +241,34 @@ export default function ProductosPage() {
           <AlertTriangle size={16} />
           Bajo stock
         </label>
+        <label
+          className={styles.checkboxLabel}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            fontSize: "0.9rem",
+            cursor: "pointer",
+            userSelect: "none",
+            color: verArchivados ? "#475569" : "#64748b",
+            fontWeight: verArchivados ? 600 : 400,
+            border: `1px solid ${verArchivados ? "#64748b" : "#e2e8f0"}`,
+            padding: "6px 12px",
+            borderRadius: 6,
+            background: verArchivados ? "#f1f5f9" : "white",
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={verArchivados}
+            onChange={(e) => {
+              setVerArchivados(e.target.checked);
+              setPage(1);
+            }}
+          />
+          <Archive size={16} />
+          Ver archivados
+        </label>
         {(searchTerm || filterCategoria || filterMarca) && (
           <button onClick={clearFilters} className={styles.clearBtn}>
             <X size={18} />
@@ -231,7 +296,9 @@ export default function ProductosPage() {
                 const attrs = p.atributos || {};
                 const unidad = formatUnit(attrs.unidad_medida);
                 const capacidad = parseFloat(attrs.capacidad || 0);
+                const archivado = !!p.archivado_at;
                 const puedeRestock =
+                  !archivado &&
                   !esAbierto &&
                   p.origen !== "parcial" &&
                   p.tipo === "producto" &&
@@ -257,6 +324,11 @@ export default function ProductosPage() {
                       {subtitulo && (
                         <div className={`${styles.subtitulo} soloMovil`}>
                           {subtitulo}
+                        </div>
+                      )}
+                      {archivado && (
+                        <div className={styles.subtitulo}>
+                          Archivado el {fechaGT(p.archivado_at)}
                         </div>
                       )}
                     </td>
@@ -342,13 +414,26 @@ export default function ProductosPage() {
                         </button>
                       </Link>
 
-                      <button
-                        onClick={() => handleDelete(p.id)}
-                        className={`${styles.btnIcon} ${styles.btnDelete}`}
-                        title="Eliminar"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                      {archivado ? (
+                        <button
+                          onClick={() => cambiarArchivado(p, false)}
+                          className={`${styles.btnIcon} ${styles.btnRestock}`}
+                          title="Restaurar"
+                          aria-label={`Restaurar ${p.nombre}`}
+                        >
+                          <RotateCcw size={18} />
+                        </button>
+                      ) : (
+                        !esAbierto && (
+                          <button
+                            onClick={() => handleDelete(p)}
+                            className={`${styles.btnIcon} ${styles.btnDelete}`}
+                            title="Eliminar"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        )
+                      )}
                     </td>
                   </tr>
                 );

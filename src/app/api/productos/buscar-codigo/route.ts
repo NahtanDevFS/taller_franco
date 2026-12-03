@@ -32,6 +32,7 @@ export async function GET(request: Request) {
       LEFT JOIN categorias c ON p.categoria_id = c.id
       WHERE es.serial = $1 
       AND es.activo = true 
+      AND p.archivado_at IS NULL
       AND es.estado = 'disponible'
     `;
 
@@ -67,6 +68,7 @@ export async function GET(request: Request) {
       LEFT JOIN marcas m ON p.marca_id = m.id
       LEFT JOIN categorias c ON p.categoria_id = c.id
       WHERE p.codigo_barras = $1 
+        AND p.archivado_at IS NULL
     `;
 
     const resultProducto = await pool.query(sqlProducto, [codigo]);

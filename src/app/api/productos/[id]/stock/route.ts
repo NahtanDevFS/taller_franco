@@ -38,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Params }) {
 
     await client.query("BEGIN");
     const prod = await client.query(
-      `SELECT id, nombre, stock, tipo, requiere_serial FROM productos WHERE id = $1 FOR UPDATE`,
+      `SELECT id, nombre, stock, tipo, requiere_serial, archivado_at FROM productos WHERE id = $1 FOR UPDATE`,
       [id]
     );
     if (prod.rowCount === 0) throw new ErrorNegocio("Producto no encontrado", 404);
@@ -46,6 +46,9 @@ export async function POST(request: Request, { params }: { params: Params }) {
     const p = prod.rows[0];
     if (p.tipo !== "producto") {
       throw new ErrorNegocio("Los servicios no manejan stock");
+    }
+    if (p.archivado_at) {
+      throw new ErrorNegocio("El producto está archivado: restáuralo antes de cargar stock");
     }
     if (p.requiere_serial) {
       throw new ErrorNegocio(

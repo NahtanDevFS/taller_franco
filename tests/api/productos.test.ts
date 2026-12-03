@@ -125,7 +125,7 @@ describe("POST/PUT/DELETE /api/productos", () => {
       body: { nombre: "Otro", codigo_barras: "DUP", precio: 1, stock: 1, stock_minimo: 1 },
     });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe("Ya existe un producto con ese código de barras");
+    expect(res.body.error).toMatch(/^Ya existe un producto con ese código de barras/);
     expect(await q(`SELECT * FROM productos`)).toHaveLength(1);
   });
 
